@@ -221,6 +221,11 @@ seed(); state.orgKb = ORG_KB; await fresh(); answer = SIMPLIFIED;
   shown = await say('最近有什么机器人软件的进展', 'U_s_tech');
   check('★ 路由模型抽出的簡體關鍵字不會原樣出現在回覆裡', !/机器人|软件/.test(shown), shown.slice(0, 300));
   state.routeForce = null;
+  const { stripNoDataMarkers } = await import('../lib/line-format.js');
+  const { extractNoDataKeyword } = await import('../lib/line-nodata.js');
+  const odd = ['[[NODATA:院士]]', '[[NO DATA:院士]]', '[NO_DATA]', '答案。[NO_DATA:院士]', '【【NO_DATA:院士】】', '[[NO_DATA:院士[1]]]'];
+  check('★ 寫歪的標記變形也清得掉', odd.every((t) => ![stripNoDataMarkers(t), extractNoDataKeyword(t).text].some((x) => /DATA|\]|】/.test(x))), odd.map((t) => stripNoDataMarkers(t) + '|' + extractNoDataKeyword(t).text).join('  '));
+  check('　 正常內容不受影響', stripNoDataMarkers('資料庫[1]與【重點】NoDatabase') === '資料庫[1]與【重點】NoDatabase');
 }
 
 /* ───────── 六、索取記者個資 ───────── */

@@ -100,6 +100,35 @@ const echoTokens = (body) => {
   await A.runAssistant([{ role: 'user', content: 'a' }, { role: 'assistant', content: '她的信箱是 wu@setn.com，電話 0922-333-444' }, { role: 'user', content: '謝謝' }]);
   check('★ 歷史裡上一輪的真值也會換代號再送', leaked().length === 0, leaked().join(', '));
 }
+console.log('\n── 三、審查抓到的情況 ──');
+{
+  const v = createPiiVault();
+  const m = v.maskDeep({ kb: '聯絡人：王小明\nwang@itri.org.tw\t0912-345-678' });
+  check('★ 換行、跳格後面的信箱不會多吃一個字母（先對字串代號化再組 JSON）', v.unmask(m.kb) === '聯絡人：王小明\nwang@itri.org.tw\t0912-345-678' && !JSON.stringify(m).includes('itri.org'), JSON.stringify(m));
+  const times = ['11/05 0900-1200', '2026-12-01 0930-1200', '12/08 1330 1700', '10/01 100-200', '統編 02750963', 'ev_k3a09123456', '預算 05 000 000'];
+  for (const t of times) check(`　 不是電話：${t}`, createPiiVault().mask(t) === t, createPiiVault().mask(t));
+  for (const p of ['（03）591-8006', '０９１２－３４５－６７８', '0912.345.678', '0912–345–678', '03 - 5918006', '+886 (0)3 591 8006', '+81 3 1234 5678', '035918006', "o'brien@x.com"]) {
+    const a = createPiiVault(); const r = a.mask(`找 ${p} 喔`);
+    check(`　 抓得到：${p}`, !r.includes(p) && /\[(?:電話|信箱)1\]/.test(r) && a.unmask(r) === `找 ${p} 喔`, r);
+  }
+  const b = createPiiVault();
+  const old = b.mask('上次說 [電話1] 與【信箱 1】');
+  b.mask('0912-345-678 x@y.com');
+  check('★ 歷史或記憶裡殘留的舊代號，不會被換成這一次的別支電話', !b.unmask(old).includes('0912') && !b.unmask(old).includes('x@y.com'), b.unmask(old));
+}
+{
+  for (const bad of ['[電話9]', '[電話１]', '〔電話1〕', '(電話1)', '[手機1]', '[电话1]', '[信箱2]']) {
+    const r = await A.buildProposal({ kind: 'create_event_draft', name: '測試活動', venue: `地點 ${bad}` });
+    const r2 = await A.buildProposal({ kind: 'remember', content: `王記者 ${bad}` });
+    check(`★ 代號寫不進任何資料：${bad}`, !r.ok && !r2.ok, JSON.stringify([r, r2]));
+  }
+  const ok = await A.buildProposal({ kind: 'create_event_draft', name: '上午10点开始的说明会', event_time: '上午10点开始' });
+  check('　 時間欄一樣轉繁體', ok.ok && ok.proposal.request.body.event_time === '上午10點開始', JSON.stringify(ok));
+  script = [text('王記者電話 [電話1](手機)，信箱 [信箱1](mailto:[信箱1])')];
+  seen.length = 0;
+  const r = await A.runAssistant([{ role: 'user', content: '0912-345-678 a_b_c@x.com' }]);
+  check('★ 代號後面接括號時號碼不會消失', r.reply.includes('0912-345-678') && r.reply.includes('a_b_c@x.com') && !/電話1|信箱1/.test(r.reply), r.reply);
+}
 globalThis.fetch = realFetch;
 
 console.log(`\n${fail ? '❌' : '✅'} 個資代號化測試：${pass} 通過，${fail} 失敗`);

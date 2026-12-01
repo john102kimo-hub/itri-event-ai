@@ -26,7 +26,7 @@
 | # | 呼叫處 | 供應商・模型 | 送出什麼 | 類別 | 主要保護（程式） |
 |---|---|---|---|---|---|
 | 6 | LINE 職員模式判斷意圖 `lib/staff.js` `routeStaffIntent()` | Anthropic：`claude-haiku-5-5` | 全部活動清單（含草稿與企業場的名稱、日期、狀態）、同仁這一句（≤500 字；更新聯絡人時會含姓名電話）、今天日期 | 內部＋企業資料（活動名稱）＋個資（同仁打的字） | 僅通過職員身分的 LINE 使用者；回覆只接受固定的意圖與欄位，改資料仍需確認 |
-| 7 | 後台助理 `lib/assistant.js` `runAssistant()`（`api/events.js` `assistant_chat`） | Anthropic：`claude-haiku-5-5` | 對話、記憶、唯讀工具結果：活動清單與知識庫節錄、新聞聯絡人、報名摘要（查詢時含報名者姓名與媒體）、記者名單查詢（姓名、媒體、路線、受邀紀錄）、問答紀錄節錄、待教清單、AI 能見度統計。**手機、市話、Email 送出前一律換成代號**（`lib/pii-mask.js`），回覆時由伺服器換回 | 內部＋個資（姓名、媒體） | 僅管理員密碼；模型只能讀與「提議」，寫入要人按確認（白名單）；聯絡方式代號化（`test/test-pii-mask.mjs`） |
+| 7 | 後台助理 `lib/assistant.js` `runAssistant()`（`api/events.js` `assistant_chat`） | Anthropic：`claude-haiku-5-5` | 對話、記憶、唯讀工具結果：活動清單與知識庫節錄、新聞聯絡人、報名摘要（查詢時含報名者姓名與媒體）、記者名單查詢（姓名、媒體、路線、受邀紀錄）、問答紀錄節錄、待教清單、AI 能見度統計。**常見寫法的手機、市話、Email 送出前換成代號**（`lib/pii-mask.js`），回覆時由伺服器換回 | 內部＋個資（姓名、媒體） | 僅管理員密碼；模型只能讀與「提議」，寫入要人按確認（白名單）；聯絡方式代號化（`test/test-pii-mask.mjs`） |
 | 8 | 名片翻拍 `lib/card-scan.js` `scanCard()`（`api/media.js` `card_scan`） | Anthropic：`claude-haiku-5-5` | **名片照片**（姓名、單位、職稱、電話、Email） | 個資 | 管理員或同仁連結；操作者自己按才送；照片不存檔；讀出的只是草稿，人確認才寫入；同仁看到的既有資料遮罩（`maskEmail`／`maskPhone`） |
 | 9 | 主管訓練出題與評語 `api/training.js`（`buildReporterPrompt`／`buildEvaluatePrompt`） | Anthropic：`claude-sonnet-5-5` | 該場知識庫（訓練常在發布前；「彙整」模式帶入多場，含草稿與企業場，僅管理員）、記者實際問過的問題（含媒體名稱）、受訓者自填的稱謂與主題、對話逐字稿、語速等量測 | 內部＋個資（稱謂、回答內容）；彙整模式含企業資料 | 僅該場編輯碼或後台密碼；訓練紀錄不進記者問答紀錄 |
 | 10 | 主管訓練語音轉寫 `api/training.js` `transcribeAnswer()` | Google Gemini；設定了 `OPENAI_API_KEY` 時改用 OpenAI | **錄音**＋提示（活動名稱與知識庫前 300 字） | 個資（聲音）＋內部 | 伺服器不存錄音（只回傳逐字稿）；大小與格式檢查 |
