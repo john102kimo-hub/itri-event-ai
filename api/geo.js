@@ -33,6 +33,7 @@ import { safeEqual, isAdminPassword, codeMatches, passwordFrom, authBlocked, aut
 import { generateShareCode } from '../lib/ids.js';
 import { logAiUsage } from '../lib/ai-usage.js';
 import { isRefusal, logRefusal } from '../lib/ai-refusal.js';
+import { toTraditionalTW } from '../lib/zh-tw.js';
 
 const SHEETS = {
   geo_prompts: ['id', 'topic', 'prompt', 'keyword', 'brand', 'competitors', 'active', 'created_at'],
@@ -617,7 +618,7 @@ async function generatePrompts(keyword) {
   const clean = (out.prompts || [])
     .map((p) => ({
       angle: ANGLES.find((a) => a.id === p.angle)?.label || '其他',
-      prompt: String(p.prompt || '').trim(),
+      prompt: toTraditionalTW(String(p.prompt || '').trim()),   // 模型寫的字：繁體出口
     }))
     // 保險：模型還是寫進品牌名的話直接丟掉，不要讓它污染題庫
     .filter((p) => p.prompt.length >= 8 && !BRAND_RE.test(p.prompt))
@@ -630,7 +631,7 @@ async function generatePrompts(keyword) {
   // 對照單位若沒生出來就退回通用名單，總比空的好。
   // 先過一次正規化：這份名單會原封不動送進判官當範例，寫法歪了它就跟著歪。
   const competitors = canonList((out.competitors || [])
-    .map((s) => String(s || '').trim())
+    .map((s) => toTraditionalTW(String(s || '').trim(), { terms: false }))   // 名稱：只轉字、不轉用語
     .filter((s) => s && s.length <= 20 && !BRAND_RE.test(s)));
 
   return { prompts: clean, competitors: competitors.length ? competitors : COMPETITORS.split('、') };
@@ -2149,10 +2150,16 @@ ${draft.slice(0, 6000)}
 
       // 這支一週頂多跑幾次、要綜合證據給具體修改建議，調到 medium 換思考品質
       const advice = await askJSON(prompt, schema, 3000, 'medium');
+      // 模型寫的字送到畫面之前一律過繁體出口（CLAUDE.md 第 1、2 條）。issue 是引用初稿的原句，只轉字、不轉用語
       return ok(res, {
         ready: true,
         basis: { samples: rs.length, keyword: kw || null, scope, topOwned, topOthers },
-        advice,
+        advice: {
+          verdict: toTraditionalTW(advice?.verdict),
+          suggestions: (Array.isArray(advice?.suggestions) ? advice.suggestions : []).map((s) => ({
+            issue: toTraditionalTW(s?.issue, { terms: false }), why: toTraditionalTW(s?.why), fix: toTraditionalTW(s?.fix),
+          })),
+        },
       });
     }
 

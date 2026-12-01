@@ -84,11 +84,19 @@
         {
           "key": "Referrer-Policy",
           "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), geolocation=(), microphone=(self)"
+        },
+        {
+          "key": "Cross-Origin-Opener-Policy",
+          "value": "same-origin"
         }
       ]
     },
     {
-      "source": "/(reg-status|reg-status\\.html|impact|impact\\.html|staff|staff\\.html)",
+      "source": "/(reg-status|reg-status\\.html|impact|impact\\.html|staff|staff\\.html)(/*)",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -101,7 +109,7 @@
       ]
     },
     {
-      "source": "/(admin|geo|report|registrations|staff|reg-status|impact|edit|training|b2b|inquiry|index\\.html|geo\\.html|report\\.html|registrations\\.html|staff\\.html|reg-status\\.html|impact\\.html|edit\\.html|training\\.html|media\\.html|b2b\\.html|inquiry\\.html)",
+      "source": "/((?!(?:event(?:\\.html)?|register(?:\\.html)?|guide\\.html)/*$|(?:t|n|i)/).*)",
       "headers": [
         {
           "key": "X-Frame-Options",
@@ -109,7 +117,7 @@
         },
         {
           "key": "Content-Security-Policy",
-          "value": "frame-ancestors 'self'"
+          "value": "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
         }
       ]
     }

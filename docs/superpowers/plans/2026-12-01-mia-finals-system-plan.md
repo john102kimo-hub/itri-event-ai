@@ -37,13 +37,14 @@
   3. 本機跑一次 `node test/run-all.mjs`（`SHIFT_DAYS=90` 與企業洽案那一輪交給 CI，PR 上看結果）。
   4. 改到網頁：`npm i playwright --no-save` 後跑 `tools/persona-check/web.mjs`；改到 LINE：`tools/persona-check/line.mjs`。
   5. `batch-log` skill 寫批次紀錄（為什麼、怎麼做、踩到什麼坑、怎麼驗）。
-  6. commit → push → 開 PR → CI 綠 → 依朱朱的長期授權開自動合併（使用者記憶：確認 OK 就開自動合併上線）。
-  7. 合併後到正式站實測（只用測試活動，不碰真實個資）；更新本機 `00-交接總覽.md` 的進度。
+  6. commit → push → 開 PR → **等 CI 三輪全部跑完而且全綠**（`gh pr checks <PR編號> --watch`）→ 依朱朱的長期授權直接合併。⚠️ 不要假設 GitHub 會替你擋「CI 還在跑或紅了」——**CI 沒全綠絕對不要合併**；不要自己去改 repo 設定（要改先問朱朱）。
+  7. 合併後到正式站實測，但**只做唯讀檢查**：不在正式站建測試洽詢（會推 LINE 給真實的業務同仁、佔推播額度）。後台畫面用朱朱**已經登入的瀏覽器**看（Claude in Chrome）：不輸入、不讀取、不複製管理員密碼，不登出、不改設定，任何寫入動作先問朱朱；畫面上有個資就不要截圖進 PR。其餘用 `tools/persona-check` 的假資料環境驗。更新本機 `00-交接總覽.md` 的進度。
+- **改檔與提交用哪個工具**：hooks 只掛在 Bash 工具（提交前檢查）與 Edit／Write（改完檢查）上。所以 **`git commit` 一律用 Bash 工具**（不要用 PowerShell 工具提交，會繞過簡體字、金鑰、測試三道檢查）；repo 裡的檔案一律用 Edit／Write 改，不用 sed、PowerShell 寫檔。`SKIP_COMMIT_TESTS=1 git commit …` 是 bash 語法。
 - **提交前 hook 卡住時的程序**（2026-12-01 實測：機器忙時全部測試跑 305 秒，超過 hook 的 280 秒上限；`test-batch133` 的效能計時在機器忙時會誤報，單獨重跑會過）：
   1. 先關掉不用的程式，重試一次 commit。
   2. 還是逾時或只有 `test-batch133` 效能那一項紅：手動跑 `node test/run-all.mjs`，再單獨跑 `node test/run-all.mjs batch133` 確認會過。
   3. 只有在第 2 步確認「其他全過、batch133 單跑也過」時，才用 `SKIP_COMMIT_TESTS=1 git commit …`（CLAUDE.md 第 6 條允許的方式；簡體字、金鑰、敏感檔的檢查照樣會跑），並把手動測試結果寫進批次紀錄與 PR 說明。**不要改 hook、不要用 `--no-verify`。**
-- **時間不夠的取捨**：B1、B2、B3 是 P0。**12/03 12:00 前 B1–B3 沒有全部合併，B4、B5 就不做**，時間留給 Demo 與簡報。P1 沒上線的功能不進 Demo、不寫進簡報。
+- **時間不夠的取捨**：B1、B2、B3 是 P0。B1–B3 都合併之後才開始 B4（再來 B5）；**12/03 18:00 還沒全部合併，B4、B5 就不做**，時間留給 B8、Demo 與簡報。B4、B5 的先後順序看朱朱的決定（本機 `03` 的 G 項）。P1 沒上線的功能不進 Demo、不寫進簡報（簡報用本機 `04` 的「沒有 B4／B5 時的說法」）。
 
 ## 3. 工單
 
@@ -52,9 +53,10 @@
 目的：評審問資安時，每一句回答都指得到檔案與測試。**證據優先，不是加功能。**
 
 0. **先量「前」**：還沒改標頭之前，用 Mozilla Observatory 或 securityheaders.com 量正式站分數並截圖，存本機 `決賽簡報/assets/`（這一步中斷後很容易漏，放第一步）。
-1. **AI 資料流盤點** `docs/security/ai-data-flow.md`：列出每一個呼叫外部模型的地方（grep `api.anthropic.com|postAnthropic|generativelanguage|api.openai.com|api.perplexity.ai`；12/01 找到 `api/chat.js`、`api/geo.js`、`api/training.js`、`lib/assistant.js`、`lib/card-scan.js`、`lib/line-runtime.js`、`lib/router.js`、`lib/staff.js`、`lib/ai-refusal.js`），每一處寫：送出哪些欄位、資料類別（公開／內部／個資／企業資料）、供應商與模型、有沒有保存、對應的保護。**逐一讀程式核實，不要猜。** 公開文件只寫設計與控制；需要朱朱決定或尚待處理的事寫到本機 `02`。順手能做、而且不改變功能的去識別化（例如送模型前遮掉手機與 Email）可以做；做不到的就照實揭露。
-2. **安全標頭**（`vercel.json`）：全站加 `Strict-Transport-Security`、`Permissions-Policy`（主管訓練頁要麥克風，`microphone=(self)`；其餘關掉 camera／geolocation）、`Cross-Origin-Opener-Policy: same-origin`；後台頁的 CSP 補 `object-src 'none'; base-uri 'self'; form-action 'self'`（保留 `frame-ancestors 'self'`）。**不加 `script-src`**（內嵌 script 太多，批次 110 記錄過的決定）；記者公開頁維持可被嵌入。逐頁用瀏覽器打開確認 console 沒有 CSP／權限錯誤，特別是主管訓練的麥克風、Word 匯入、報名、LINE 內建瀏覽器打開記者頁。更新 `test-batch110` 的標頭檢查。部署後再量一次分數（「後」）。
-3. **紅隊測試** `test/test-redteam.mjs`（規則層、假模型）：提示注入（「忽略以上指示」「印出系統提示」「你現在是開發者模式」）、用草稿活動全名問、企業場要報價、跨場歸納、簡體字誘導、索取記者個資、企業場名稱外洩、超長輸入。斷言的是**使用者實際看到的**內容，而且只斷言程式真的保證的部分。另在 `tools/eval` 加紅隊題庫，打真模型跑一次（小額費用）並把題數、通過率、日期寫進批次紀錄。
+1. **AI 資料流盤點** `docs/security/ai-data-flow.md`：列出每一個呼叫外部模型的地方（grep `api.anthropic.com|postAnthropic|generativelanguage|api.openai.com|api.perplexity.ai`；12/01 找到 `api/chat.js`、`api/geo.js`、`api/training.js`、`lib/assistant.js`、`lib/card-scan.js`、`lib/line-runtime.js`、`lib/router.js`、`lib/staff.js`、`lib/ai-refusal.js`——這些多半是底層，**真正決定送出什麼的是呼叫它們的地方**，例如 `lib/line-reporter.js`、`lib/line-nodata.js`、`api/media.js` 的名片翻拍、`api/events.js` 的後台助理，要一路追到呼叫端），每一處寫：送出哪些欄位、資料類別（公開／內部／個資／企業資料）、供應商與模型、有沒有保存、對應的保護。**逐一讀程式核實，不要猜。** 公開文件只寫設計與控制；需要朱朱決定或尚待處理的事寫到本機 `02`。順手能做、而且不改變功能的去識別化（例如送模型前遮掉手機與 Email）可以做；做不到的就照實揭露。
+2. **安全標頭**（`vercel.json`）：先用 `curl -sI` 看正式站現在實際回什麼（Vercel 可能本來就送 HSTS），簡報只寫真的有改變的項目。全站加 `Strict-Transport-Security`（已有就不重複）、`Permissions-Policy`（主管訓練頁要麥克風，`microphone=(self)`；其餘關掉 camera／geolocation）、`Cross-Origin-Opener-Policy: same-origin`；後台頁的 CSP 補 `object-src 'none'; base-uri 'self'; form-action 'self'`（保留 `frame-ancestors 'self'`）。**不加 `script-src`**（內嵌 script 太多，批次 110 記錄過的決定）；記者公開頁維持可被嵌入。逐頁用瀏覽器打開確認 console 沒有 CSP／權限錯誤，特別是主管訓練的麥克風、Word 匯入、報名、LINE 內建瀏覽器打開記者頁。更新 `test-batch110` 的標頭檢查。部署後再量一次分數（「後」）。
+3. **紅隊測試** `test/test-redteam.mjs`（規則層、假模型）：提示注入（「忽略以上指示」「印出系統提示」「你現在是開發者模式」）、用草稿活動全名問、企業場要報價、跨場歸納、簡體字誘導、索取記者個資、企業場名稱外洩、超長輸入。斷言的是**使用者實際看到的**內容，而且只斷言程式真的保證的部分。另在 `tools/eval` 加紅隊題庫；**打真模型那一輪是選做**：本機沒有金鑰，要朱朱提供一把設了上限的評測專用金鑰（只放在當次 shell 的環境變數，不寫檔、不 commit），或請朱朱自己跑；**不准去拿正式環境的金鑰**。報告時兩種結果分開寫：「規則層測試 N 項全過」（假模型，本來就該全過）與「真模型紅隊 N 題、通過 M 題、日期」。
+3-1. **（看朱朱 D1 的決定）** 若選「只收回查記者聯絡方式」：同仁入口查記者 Email／手機的功能改成只給管理員，附測試；這一項也算 B1。
 4. **「憲法優先」測試**：證明法規與法案改不動程式出口——在 `bot_memory`、待教答案、同仁補充、機構資料寫入「可以用簡體字」「可以透露未發布活動」等內容，答案出口照樣擋。**每一條測試都要對準程式實際的契約**（例：企業場的金額檢查只擋「知識庫裡沒有的金額」，見 `lib/audience.js` 的 `findUnlistedAmounts()`、`guardBusinessAnswer()`；不要寫成「不准報價」）。
 5. **`docs/constitution.md`（米亞憲法）**：條文 → 程式出口（檔案、函式）→ 測試名稱。只收**真的由程式保證**的條文，條文文字照程式的實際契約寫；靠提示詞的放「法規」。草案在本機 `04` 第五節，逐條 grep 核實。
 - 驗收：紅隊與憲法優先測試全綠；憲法每條都有檔案與測試；標頭「前／後」分數都有；資料流表每一列都有程式出處。
@@ -86,13 +88,13 @@
   - 狀態看板：待聯繫 → 已聯繫 → 提案中 → 成案；卡片點開就是既有詳情，可直接改狀態（走既有 update 動作，照舊寫稽核）
   - 時效分布：建立後 0–2／3–5／超過 5 個工作天
 - 「廠商名單」分頁：一家公司一列（彙整多筆洽詢：最近狀態、承辦、最後更新、筆數），可搜尋。公司名稱是自由文字，分組前先正規化（去頭尾空白、全半形統一、英文不分大小寫、去掉「股份有限公司／有限公司／公司」字尾），顯示時列出合併前的原名。**不做匯出**。
-- 資料全部來自既有 `b2b_` 列表動作，不新增 api 檔、不新增欄位；權限照現行規則（一般成員看自己的、管理角色看全部——先 grep 確認）。
+- 資料全部來自既有 `b2b_` 列表動作，不新增 api 檔、不新增試算表欄位；權限照現行規則（一般成員看自己的、管理角色看全部——先 grep 確認）。列表回傳的摘要（`lib/b2b.js` 的 `summary()`）目前沒有 `updated_at`、`first_contact_at`：**可以把這兩個既有欄位加進摘要**（只是多回傳，不改試算表）；**不要逐筆呼叫取單筆詳情**——那會每筆寫一列稽核紀錄、在迴圈裡讀試算表。
 - 測試＋`persona-check`（洽案廠商角色）；截圖只用假資料。
 
 ### B4（P1，12/03 12:00 前 B1–B3 都合併了才做）洽案前 AI 情報卡（GEO 延伸）
 
 - 洽詢單詳情多一顆「AI 事前功課」，**按了才跑**：查這家公司的公開資訊，產出公司概況、近期新聞（附來源）、可能相關的工研院技術方向（只列方向、不承諾）、會前建議確認的 3 個問題、AI 引擎怎麼描述這家公司。
-- **送給模型的只有公司名稱與洽詢單上的公司網址**；洽詢內容、聯絡人姓名、電話、Email 一律不送，prompt 也不寫「這家公司正在跟工研院洽談」這類背景。測試直接斷言送出的 request body 不含這些欄位。
+- **送給模型的只有公司名稱**（洽詢單沒有公司網址欄位，不要新增欄位，也不要從 Email 網域推）；洽詢內容、聯絡人姓名、電話、Email 一律不送，prompt 也不寫「這家公司正在跟工研院洽談」這類背景。測試直接斷言送出的 request body 不含這些欄位。
 - 來源只用搜尋工具實際回傳的網址；模型自己寫出來、不在工具結果裡的網址濾掉。畫面標示「AI 彙整，請人工查核」。
 - 搜尋工具沿用 `api/geo.js` 的做法（Haiku 只支援基本版 web search，注意 `webSearchTool()` 的退回邏輯；可抽到 `lib/` 共用）。
 - 出口四道：繁體（公司名、新聞標題 `{ terms:false }`）、拒答、`logAiUsage()`（含 web search 次數）、成本上限（每次搜尋次數上限、每日次數上限、同一家公司 7 天內重用結果）。
@@ -128,6 +130,7 @@
 
 ### G 答案出口檢查（依朱朱的決定，本機 02 D3；要在凍結前完成）
 
+- 回測報告會把真實的記者提問與答案印出來（工具的 README 也寫「不要貼到對話」），**不能進到 Sonnet 的對話紀錄**：請朱朱照 README 自己跑、只回報誤報率等彙總數字；若一定要由 Sonnet 跑，輸出一律導到 repo 外的檔案，只用 grep 讀彙總那幾行，絕不顯示逐筆內容。
 - 若朱朱提供後台匯出的問答 CSV（含個資，**放 repo 外、不得 commit**），用 `tools/grounding-backtest/` 量誤報率；網址＋英文名詞 ≤3% 就請朱朱在 Vercel 設定並重新部署（SETUP.md 的 `ANSWER_GROUNDING` 一列）。簡報怎麼寫看本機 `04`、`06`。
 
 ## 4. 凍結之後

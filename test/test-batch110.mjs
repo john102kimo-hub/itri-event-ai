@@ -239,19 +239,53 @@ const hdrsFor = (p) => {
   for (const rule of rules) if (new RegExp('^' + rule.source + '$').test(p)) for (const h of rule.headers) out[h.key] = h.value;
   return out;
 };
-const ADMIN_PATHS = ['/admin', '/geo', '/report', '/registrations', '/reg-status', '/edit', '/training',
-  '/index.html', '/geo.html', '/report.html', '/registrations.html', '/reg-status.html', '/edit.html', '/training.html', '/media.html'];
+// 根目錄「/」就是後台首頁（public/index.html），而同一頁在網址後面加斜線（/index.html/）、或把字母寫成百分比編碼
+// （/%69ndex.html、/index%2Ehtml）一樣拿得到（正式站實測）。標頭規則比對的是沒解碼的網址，列舉清單一定有漏，
+// 所以改成「預設全部不給嵌，只豁免記者看的公開頁」。
+const ADMIN_BASE = ['/admin', '/geo', '/report', '/registrations', '/reg-status', '/edit', '/training', '/staff', '/impact', '/b2b', '/inquiry',
+  '/index.html', '/geo.html', '/report.html', '/registrations.html', '/reg-status.html', '/edit.html', '/training.html', '/staff.html', '/impact.html', '/b2b.html', '/inquiry.html', '/media.html'];
+const VARIANTS = ['/%69ndex.html', '/index%2Ehtml', '/edit.html%2F', '/%2Findex.html', '/media.html//', '/registrations2', '/brand-new-page.html', '/%65vent', '/events', '/register%73'];
+const ADMIN_PATHS = ['/', ...ADMIN_BASE, ...ADMIN_BASE.map((p) => p + '/'), ...VARIANTS];
+const PUBLIC_PATHS = ['/event', '/event/', '/event.html', '/event.html/', '/register', '/register/', '/register.html', '/register.html/', '/guide.html', '/guide.html/', '/t/abc', '/n/abc', '/i/abc'];
 check('所有路徑都有 nosniff 與 Referrer-Policy', ['/', '/event', '/register', '/api/chat', ...ADMIN_PATHS].every((p) => {
   const h = hdrsFor(p); return h['X-Content-Type-Options'] === 'nosniff' && /origin/.test(h['Referrer-Policy'] || '');
 }));
-check('★ 後台與同仁頁面不能被別的網站用 iframe 嵌進去（X-Frame-Options＋frame-ancestors）', ADMIN_PATHS.every((p) => {
+check('★ 後台與同仁頁面不能被別的網站用 iframe 嵌進去（X-Frame-Options＋frame-ancestors）——含根目錄「/」與結尾斜線', ADMIN_PATHS.every((p) => {
   const h = hdrsFor(p); return h['X-Frame-Options'] === 'SAMEORIGIN' && /frame-ancestors 'self'/.test(h['Content-Security-Policy'] || '');
 }), ADMIN_PATHS.filter((p) => !hdrsFor(p)['X-Frame-Options']).join(', '));
+check('★ 後台 CSP 限制外掛物件、base 位址與表單送出對象（object-src／base-uri／form-action）', ADMIN_PATHS.every((p) => {
+  const csp = hdrsFor(p)['Content-Security-Policy'] || '';
+  return /object-src 'none'/.test(csp) && /base-uri 'self'/.test(csp) && /form-action 'self'/.test(csp);
+}), ADMIN_PATHS.filter((p) => !/object-src 'none'/.test(hdrsFor(p)['Content-Security-Policy'] || '')).join(', '));
+check('　 CSP 刻意不設 script-src／default-src（頁面內嵌 script 很多，要改得連頁面一起改）', ADMIN_PATHS.every((p) => !/(^|;)\s*(script-src|default-src)\b/.test(hdrsFor(p)['Content-Security-Policy'] || '')));
+// HSTS 不在這裡設：Vercel 本來就對 *.vercel.app 送 max-age=63072000; includeSubDomains; preload。自己再寫一份，
+// 以後掛上自訂網域（SITE_URL）時會把整個網域的子網域一起強制 HTTPS，很難收回。要加得先想清楚。
+check('　 vercel.json 沒有自己覆寫 Strict-Transport-Security（沿用 Vercel 預設）', rules.every((rule) => rule.headers.every((h) => h.key !== 'Strict-Transport-Security')));
+check('★ 全站 Permissions-Policy：相機、定位全關，麥克風只給本站（主管訓練要用）', [...ADMIN_PATHS, ...PUBLIC_PATHS, '/api/chat'].every((p) => {
+  const pp = hdrsFor(p)['Permissions-Policy'] || '';
+  return /(^|,)\s*camera=\(\)/.test(pp) && /(^|,)\s*geolocation=\(\)/.test(pp) && /(^|,)\s*microphone=\(self\)/.test(pp);
+}), hdrsFor('/training')['Permissions-Policy']);
+check('★ 全站 Cross-Origin-Opener-Policy: same-origin', [...ADMIN_PATHS, ...PUBLIC_PATHS].every((p) => hdrsFor(p)['Cross-Origin-Opener-Policy'] === 'same-origin'));
+check('　 對同一個路徑，兩條規則不會對同一個標頭給不同的值（誰蓋過誰不能靠猜）', [...ADMIN_PATHS, ...PUBLIC_PATHS].every((p) => {
+  const seen = {};
+  for (const rule of rules) if (new RegExp('^' + rule.source + '$').test(p)) for (const h of rule.headers) { if (h.key in seen && seen[h.key] !== h.value) return false; seen[h.key] = h.value; }
+  return true;
+}));
+check('★ 不搜尋、不快取的唯讀／同仁頁（/reg-status、/impact、/staff）：加結尾斜線也一樣',
+  ['/reg-status', '/impact', '/staff'].flatMap((p) => [p, p + '/', p + '.html', p + '.html/']).every((p) => /noindex/.test(hdrsFor(p)['X-Robots-Tag'] || '') && hdrsFor(p)['Cache-Control'] === 'no-store'));
 const PUBLIC_PAGES = ['event.html', 'register.html', 'guide.html'];
 const adminPages = fs.readdirSync(path.join(ROOT, 'public')).filter((f) => f.endsWith('.html') && !PUBLIC_PAGES.includes(f));
-check('★ public/ 底下每一頁後台頁面（除了記者公開的三頁）都在保護清單裡——以後新增後台頁沒補規則會紅燈',
-  adminPages.every((f) => hdrsFor('/' + f)['X-Frame-Options'] === 'SAMEORIGIN'), adminPages.filter((f) => !hdrsFor('/' + f)['X-Frame-Options']).join(', '));
-check('記者公開頁（/event、/register）維持可被嵌入（沒有擋 iframe）——這是刻意的，要改請連同使用情境一起想', !hdrsFor('/event')['X-Frame-Options'] && !hdrsFor('/register')['X-Frame-Options']);
+check('★ public/ 底下每一頁後台頁面（除了記者公開的三頁）都受保護——新增後台頁不必改設定，預設就擋',
+  adminPages.every((f) => ['/' + f, '/' + f + '/'].every((p) => hdrsFor(p)['X-Frame-Options'] === 'SAMEORIGIN')), adminPages.filter((f) => !hdrsFor('/' + f)['X-Frame-Options']).join(', '));
+check('記者公開頁（/event、/register、guide、短網址）維持可被嵌入（沒有擋 iframe）——這是刻意的，要改請連同使用情境一起想',
+  PUBLIC_PATHS.every((p) => !hdrsFor(p)['X-Frame-Options'] && !/frame-ancestors/.test(hdrsFor(p)['Content-Security-Policy'] || '')), PUBLIC_PATHS.filter((p) => hdrsFor(p)['X-Frame-Options']).join(', '));
+{
+  const webFiles = fs.readdirSync(path.join(ROOT, 'public')).filter((f) => /\.(html|js)$/.test(f));
+  const using = (re) => webFiles.filter((f) => re.test(read('public/' + f)));
+  check('　 網頁沒有用到被關掉的相機、定位（之後要用，得先改 Permissions-Policy）', using(/\bfacingMode\b|navigator\.geolocation|getUserMedia\([\s\S]{0,200}?\bvideo\s*:\s*(true|\{)/).length === 0);
+  check('　 只有主管訓練頁會開麥克風', using(/getUserMedia|webkitSpeechRecognition/).join() === 'training.html', using(/getUserMedia|webkitSpeechRecognition/).join());
+  check('　 網頁沒有依賴 window.opener（COOP same-origin 之後跨網站的開啟關係會斷）', using(/window\.opener|(?<![\w.])opener\.(postMessage|location|closed|document)/).length === 0);
+}
 // 批次 119 加了 /inquiry、/b2b 兩條 rewrite 與業發處的期限提醒排程（functions 不變：搭在 api/events.js 上）
 // 批次 127 加了 /reg-status（報名狀況唯讀頁，搭在 api/events.js 上，functions 不變）
 // 批次 151 加了 /impact（計畫成效唯讀頁，同樣搭在 api/events.js 上，functions 不變）
