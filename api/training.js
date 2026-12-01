@@ -21,7 +21,8 @@
 
 import { readRange, appendRows, ensureSheets } from '../lib/sheets.js';
 import { toTraditionalTW } from '../lib/zh-tw.js';
-import { resolveOutlet, resolveRole, buildPersonaBlock } from '../lib/training-persona.js';
+import { resolveOutlet, resolveRole, buildPersonaBlock, resolveInterlocutor, buildCounterpartBlock, INTERLOCUTORS } from '../lib/training-persona.js';
+import { findUnlistedAmounts } from '../lib/audience.js';
 import { reportAiFailure } from '../lib/ai-alert.js';
 import { kbHasContent } from '../lib/kb-template.js';
 import { eventDateOf } from '../lib/event-status.js';
@@ -559,7 +560,9 @@ export function parseVoiceCount(note) {
   return m ? Number(m[1]) : 0;
 }
 
-async function logTrainingSession(res, eventId, event, trainee, rawScores, voiceAnswers, turns) {
+async function logTrainingSession(res, eventId, event, trainee, rawScores, voiceAnswers, turns, counterpart = resolveInterlocutor('media')) {
+  // 非記者場次（批次 219）：note 欄註明對象；統計與「上次練習」靠這一格分開，欄位不變
+  const isMedia = counterpart.id === 'media';
   const attempted = Array.isArray(rawScores) ? rawScores.slice(0, 50) : [];
   if (!attempted.length) return res.status(400).json({ error: '沒有任何題目紀錄，不記錄這場' });
 
@@ -572,11 +575,13 @@ async function logTrainingSession(res, eventId, event, trainee, rawScores, voice
     const timestamp = new Date().toLocaleString('zh-TW', { timeZone: 'Asia/Taipei' });
     await appendRows('training_log!A:H', [[
       timestamp, eventId, eventName, sanitize(trainee, 40) || '（未署名）',
-      attempted.length, avg, valid.join('|'), formatSessionNote(voiceAnswers, attempted.length)
+      attempted.length, avg, valid.join('|'),
+      [formatSessionNote(voiceAnswers, attempted.length), isMedia ? '' : `對象：${counterpart.label}`].filter(Boolean).join('；')
     ]]);
     // 逐題紀錄（批次 150）：寫不進去不影響這場演練的紀錄，也不讓主管看到錯誤畫面
     try {
-      const qaRows = buildTrainingQaRows(turns, { timestamp, eventId, eventName, trainee: sanitize(trainee, 40) || '（未署名）' });
+      // 後台「主管訓練」那份逐題清單講的是記者出的題，非記者場次不寫進去
+      const qaRows = isMedia ? buildTrainingQaRows(turns, { timestamp, eventId, eventName, trainee: sanitize(trainee, 40) || '（未署名）' }) : [];
       if (qaRows.length) {
         await ensureTrainingQaSheet();
         await appendRows('training_qa!A:I', qaRows);
@@ -627,7 +632,7 @@ async function getTrainingSummary() {
 
   rows.forEach((r) => {
     const eventId = r[1];
-    if (!eventId) return;
+    if (!eventId || interlocutorOfNote(r[7]) !== 'media') return; // 成效報告講的是媒體訓練
     totalSessions++;
     const scores = parseValidScores(r[6]);
     allScores.push(...scores);
@@ -656,13 +661,14 @@ async function getTrainingSummary() {
 const nameKey = (n) => String(n || '').replace(/\s+/g, '').toLowerCase();
 
 /** 這位受訓者在這一場（彙整訓練＝全部場次）最近 10 次演練，新的在後。沒填姓名就沒有紀錄可對。 */
-export async function getTraineeHistory(eventId, trainee) {
+export async function getTraineeHistory(eventId, trainee, interlocutor = 'media') {
   const key = nameKey(trainee);
   if (!key) return [];
   let rows = [];
   try { rows = await readRange('training_log!A2:H'); } catch { rows = []; }
   return rows
-    .filter((r) => r[1] && nameKey(r[3]) === key && (eventId === 'all' || r[1] === eventId))
+    .filter((r) => r[1] && nameKey(r[3]) === key && (eventId === 'all' || r[1] === eventId)
+      && interlocutorOfNote(r[7]) === resolveInterlocutor(interlocutor).id)
     .map((r) => ({ at: r[0] || '', event_id: r[1], event_name: r[2] || r[1], total: Number(r[4]) || 0, avg: avgOf(parseValidScores(r[6])), voice: parseVoiceCount(r[7]) > 0 }))
     .slice(-10);
 }
@@ -842,6 +848,96 @@ ${knowledgeBase}${realQ}
 ${persona}`;
 }
 
+// ── 企業客戶／政府審查委員（批次 219）────────────────────────────────────
+// 記者那條路的函式一個字都不改（test-batch219 比對改版前的雜湊）；這裡另外寫。
+// 回覆格式的分隔線與欄位標題照抄記者版，前端用同一套解析。
+export function buildCounterpartPrompt({ eventName, knowledgeBase, interlocutor, role = null, trainee = '', focus = '', spoken = false, total = DEFAULT_TOTAL_Q }) {
+  return `你正在跟「${eventName}」的受訪主管面對面談話，你的身分是${interlocutor.title}。這是內部演練。
+
+${buildCounterpartBlock({ interlocutor, role, trainee, focus })}
+
+【語言 —— 最優先】
+全程使用繁體中文、台灣用語，不得出現任何簡體字。
+
+你的風格：
+- 問得具體、務實，聽到空泛的說法會追問依據
+- 一次只問一個問題，問完就等對方回答${spoken ? '\n- 這是語音演練：問題要口語、最多兩句話，不要條列' : ''}
+
+【你手上的背景資料】
+${knowledgeBase}
+
+開場：一句話說明你的身分與來意（不要報任何真實公司或人名），接著提出第一個問題。
+整個演練共 ${resolveTotal(total)} 題。`;
+}
+
+export function buildCounterpartEvaluatePrompt({ eventName, knowledgeBase, interlocutor, role = null, trainee = '', focus = '', speech = null }) {
+  const spokenBlock = speech ? `
+
+【這一題是用講的】
+講了約 ${speech.seconds} 秒、約 ${speech.chars} 字。目標是 ${TARGET_MIN_SEC}–${TARGET_MAX_SEC} 秒內把重點講完（面對面談話，一次講太久對方記不住）。
+超過目標就在改進建議裡指出可以拿掉哪一段；短而完整不扣分。逐字稿可能有同音錯字，不因此扣分。` : '';
+  const lengthLine = speech ? `\n\n本題長度：${speech.seconds} 秒（目標 ${TARGET_MIN_SEC}–${TARGET_MAX_SEC} 秒）— （一句話講評）` : '';
+  return `你是一位資深簡報與洽談教練，正在幫「${eventName}」的主管演練跟${interlocutor.label}談話。
+
+【語言 —— 最優先，違反等於整則作廢】
+全程使用繁體中文、台灣用語，不得出現任何簡體字。
+回覆格式裡的分隔線請一字不差照抄（「---評分---」「---下一題---」）。
+
+請評估對方剛才的回答。
+
+【評估標準】
+${interlocutor.scores.map((s, i) => `${i + 1}. ${s}`).join('\n')}${spokenBlock}
+
+【最重要的一條】現場不報價、不承諾。回答裡只要出現金額、價格、保證或時程承諾，「改進建議」第一條一定要先指出這件事（比超時更優先），你的示範答法也不可以出現金額或承諾。
+
+【背景資料】
+${knowledgeBase}
+
+【回覆格式（請嚴格遵守）】
+---評分---
+整體分數：X / 10
+
+優點：
+• （2條）
+
+改進建議：
+• （1-2條）
+
+建議更好的答法：
+（簡短示範）${lengthLine}
+
+可直接引用的一句：
+（從他的回答裡挑出最適合讓對方記住的一句，40 字以內；整段找不到就寫「（這段回答裡沒有能單獨引用的一句）」）
+
+---下一題---
+（繼續扮演下面這個身分，提出下一個問題，不加任何前綴說明）
+
+${buildCounterpartBlock({ interlocutor, role, trainee, focus })}`;
+}
+
+// 「不報價、不承諾」不能只靠模型：示範答法與「可直接引用的一句」會被複製帶走，出現金額或承諾字眼就整段換掉。
+const PROMISE_RE = /(?<!不|無法|不能|不便|不會|不敢|沒辦法|避免|不要)(保證|承諾)|絕對(可以|能|會|做得)|一定(可以|能|會|做得|交|做出)|包(準|在我|你)|打包票|掛保證/;
+const risky = (s) => PROMISE_RE.test(s) || findUnlistedAmounts(s, '').length > 0;
+export const HIDDEN_ANSWER = '（示範答法裡有金額或承諾字眼，已隱藏。現場不報價、不承諾。）';
+export const HIDDEN_QUOTE = '（這段回答裡有金額或承諾字眼，不建議照用）';
+
+export function guardCounterpartEval(text) {
+  const parts = String(text || '').split(/(?=^---下一題---)/m);
+  let head = parts[0];
+  head = head.replace(/(建議更好的答法[：:])([\s\S]*?)(?=\n\s*(本題長度[：:]|可直接引用的一句[：:])|$)/,
+    (all, label, body) => (risky(body) ? `${label}\n${HIDDEN_ANSWER}\n` : all));
+  head = head.replace(/(可直接引用的一句[：:])([\s\S]*)$/,
+    (all, label, body) => (risky(body) ? `${label}\n${HIDDEN_QUOTE}\n\n` : all));
+  return head + parts.slice(1).join('');
+}
+
+const NOTE_RE = new RegExp(`對象：(${INTERLOCUTORS.filter((x) => x.id !== 'media').map((x) => x.label).join('|')})`);
+/** training_log 的 note 欄裡記的對象；沒記＝記者（舊資料都是）。 */
+export function interlocutorOfNote(note) {
+  const m = String(note || '').match(NOTE_RE);
+  return m ? INTERLOCUTORS.find((x) => x.label === m[1]).id : 'media';
+}
+
 export default async function handler(req, res) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
@@ -859,7 +955,7 @@ export default async function handler(req, res) {
         const event = eventId && eventId !== 'all' ? await getEventConfig(eventId) : null;
         const auth = authorizeTraining(eventId, event, req.query.code, passwordFrom(req));
         if (!auth.ok) { if (auth.status === 401) authFailed(req); return res.status(auth.status).json({ error: auth.msg }); }
-        return res.status(200).json({ sessions: await getTraineeHistory(eventId, req.query.trainee) });
+        return res.status(200).json({ sessions: await getTraineeHistory(eventId, req.query.trainee, req.query.interlocutor) });
       } catch (err) {
         console.error(err);
         return res.status(500).json({ error: '伺服器錯誤' });
@@ -889,8 +985,10 @@ export default async function handler(req, res) {
   const {
     messages, event_id, mode = 'reporter', code, trainee, scores,
     spoken, duration, voice_answers: voiceAnswers,
-    outlet: outletId, role: roleId, focus, total,
+    outlet: outletId, role: roleId, focus, total, interlocutor: interlocutorId,
   } = req.body || {};
+  const counterpart = resolveInterlocutor(interlocutorId);
+  const isMedia = counterpart.id === 'media';
 
   const password = passwordFrom(req);   // header 或 POST 內文（批次 110 起不讀網址）
 
@@ -919,11 +1017,11 @@ export default async function handler(req, res) {
     const [event, realQuestions] = await Promise.all([
       event_id === 'all' ? getEventConfig('all') : eventForAuth,
       // log_session／transcribe 用不到「記者真的問過的題目」，省一次 qa_log 讀取
-      isConversation ? getRealQuestions(event_id) : null,
+      isConversation && isMedia ? getRealQuestions(event_id) : null, // 記者問過的題目只給記者那條路
     ]);
 
     if (mode === 'log_session') {
-      return await logTrainingSession(res, event_id, event, trainee, scores, voiceAnswers, req.body?.turns);
+      return await logTrainingSession(res, event_id, event, trainee, scores, voiceAnswers, req.body?.turns, counterpart);
     }
 
     if (mode === 'transcribe') {
@@ -945,7 +1043,10 @@ export default async function handler(req, res) {
     const outlet = resolveOutlet(outletId);
     const role = resolveRole(roleId);
 
-    const systemPrompt = mode === 'evaluate'
+    const other = { eventName, knowledgeBase, interlocutor: counterpart, role, trainee, focus };
+    const systemPrompt = !isMedia
+      ? (mode === 'evaluate' ? buildCounterpartEvaluatePrompt({ ...other, speech }) : buildCounterpartPrompt({ ...other, spoken: !!spoken, total }))
+      : mode === 'evaluate'
       ? buildEvaluatePrompt({ eventName, knowledgeBase, realQ, speech, outlet, role, trainee, focus })
       : buildReporterPrompt({ eventName, knowledgeBase, realQ, spoken: !!spoken, outlet, role, trainee, focus, total });
 
@@ -1008,6 +1109,15 @@ export default async function handler(req, res) {
     const textBlock = (data.content || []).find((b) => b.type === 'text');
     // ⚠️ 出口一律轉繁體。prompt 裡那條「不得出現簡體字」是請求，這一行才是保證——
     // 這支 API 以前只有 prompt 那一層，是 CLAUDE.md 第 2 條點名踩過四次的同一個形狀。
+    if (!isMedia) {
+      // 沒有媒體可報；回實際採用的對象，前端對不上就不繼續
+      const text = toTraditionalTW(textBlock?.text || '');
+      return res.status(200).json({
+        reply: (mode === 'evaluate' ? guardCounterpartEval(text) : text) || '無法取得回應。',
+        interlocutor: counterpart.id,
+        role: role.id,
+      });
+    }
     return res.status(200).json({
       reply: toTraditionalTW(textBlock?.text || '') || '無法取得回應。',
       // 回傳這場是哪一家媒體：前端要顯示給主管看（真實的媒體訓練一開始就會說今天誰來），
