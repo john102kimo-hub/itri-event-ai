@@ -153,6 +153,18 @@ body.biz .biz-hide { display: none !important; }
 .iw-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
 .iw-actions .btn { flex: 1 1 auto; justify-content: center; }
 .biz-box textarea { font-size: 16px; min-height: 120px; }
+/* 批次 216：一步步帶我 */
+.wz-top { display: flex; flex-wrap: wrap; gap: 6px 12px; justify-content: space-between; align-items: center; margin-bottom: 10px; font-size: 0.86rem; color: var(--muted); }
+.wz-top[hidden] { display: none; }
+.wz-link { background: none; border: none; color: var(--primary-dark); font-family: var(--font); font-size: 0.86rem; font-weight: 700; cursor: pointer; text-decoration: underline; padding: 6px 0; }
+#wizard h2 { margin-bottom: 14px; outline: none; }
+.wz-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 14px; }
+.wz-actions .btn-primary { min-width: 150px; }
+.wz-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-family: var(--font); font-size: 0.86rem; background: #fff; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; margin: 8px 0; max-height: 220px; overflow: auto; }
+.wz-list { list-style: none; margin-bottom: 14px; }
+.wz-list li { display: grid; grid-template-columns: 9em 1fr auto; gap: 10px; align-items: center; border-bottom: 1px solid var(--border); padding: 6px 0; font-size: 0.9rem; overflow-wrap: anywhere; }
+.wz-none { color: #b45309; }
+@media (max-width: 600px) { .wz-actions .btn { flex: 1 1 auto; } .wz-list li { grid-template-columns: 1fr auto; } .wz-list li span:first-child { grid-column: 1 / -1; font-weight: 700; } }
 </style>
 </head>
 <body>
@@ -177,8 +189,12 @@ body.biz .biz-hide { display: none !important; }
   <p id="error-msg"></p>
 </div>
 
+<!-- 一步步帶我（批次 216，只給草稿場次；內容由 /edit-wizard.js 畫） -->
+<div id="wizard" class="wrap" style="display:none"></div>
+
 <!-- 編輯表單 -->
 <div id="editor" class="wrap" style="display:none">
+  <div class="wz-top" id="wz-enter" hidden><span></span><button type="button" class="wz-link" id="wz-enter-btn">改用「一步步帶我」</button></div>
   <div class="banner">
     <i class="ti ti-info-circle"></i>
     <div>
@@ -443,6 +459,8 @@ body.biz .biz-hide { display: none !important; }
 
 <div id="toast"></div>
 
+<script src="/edit-wizard-core.js"></script>
+<script src="/edit-wizard.js"></script>
 <script>
 const params = new URLSearchParams(location.search);
 const EVENT_ID = params.get('id') || '';
@@ -802,6 +820,7 @@ async function load() {
 
     document.getElementById('loading').style.display = 'none';
     document.getElementById('editor').style.display = 'block';
+    if (window.startEditWizard?.(ev)) return; // 批次 216：草稿且還有沒填的步驟 → 一步步帶我
     loadExposure();
     populateCopyTemplate();
   } catch (e) {

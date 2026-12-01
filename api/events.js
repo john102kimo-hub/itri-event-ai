@@ -44,6 +44,7 @@ import { requireAdmin, passwordFrom, codeMatches, authBlocked, authFailed, tooMa
 import { runAssistant } from '../lib/assistant.js';
 import { addMemory, forgetMemory } from '../lib/assistant-memory.js';
 import { createLimiter, clientIp } from '../lib/rate-limit.js';
+import { webGuide } from '../lib/event-guide.js';
 import { handleStaffList, handleStaffCreate } from '../lib/staff-link.js';
 
 // 跟 events 的 knowledge_base 同一個上限理由：Google Sheets 單一儲存格上限約 5 萬字元，
@@ -281,6 +282,8 @@ export default async function handler(req, res) {
           event_time: row[11] || '', venue: row[12] || '', event_type: row[13] || '', press_contact: row[14] || '',
           contacts: row[15] || '', invite_letter: row[16] || '', invite_letter_chips: row[17] || ''
         };
+        // 「一步步帶我」（批次 216）：只多回這一欄，原有欄位不變
+        payload.guide = webGuide(row, taipeiToday());
         // 「以既有活動為範本」：用自己這一場的 edit_code 換另一場的知識庫當範本。
         // ⚠️ 批次 116：只給「記者本來就看得到」的版本。以前任何 id 都給原始知識庫——草稿、封存的照給，
         // 活動前（邀請函模式）還在禁發期的正式新聞稿也照給；編輯頁的下拉選單只列公開活動，是畫面上的
