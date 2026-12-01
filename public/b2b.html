@@ -61,6 +61,14 @@
   #toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); background: #111827; color: #fff; padding: 8px 16px; border-radius: 999px; font-size: .88rem; opacity: 0; transition: opacity .2s; pointer-events: none; }
   #toast.show { opacity: .95; }
   [hidden] { display: none !important; }
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
+  .stat { font: inherit; text-align: left; background: var(--card); border: 1px solid var(--border); border-radius: var(--radius); padding: 12px 14px; cursor: pointer; }
+  .stat:hover { border-color: var(--primary); }
+  .stat b { display: block; font-size: 1.7rem; line-height: 1.2; }
+  .stat span { color: var(--muted); font-size: .82rem; }
+  .stat.late b { color: var(--danger); }
+  .vd-sub td { background: #f9fafb; }
+  @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
 <body>
@@ -92,6 +100,7 @@
 </main>
 <div id="toast"></div>
 
+<script src="/b2b-overview.js"></script>
 <script>
 'use strict';
 const API = '/api/events';
@@ -146,7 +155,7 @@ async function boot() {
   $('me').textContent = `${ME.me.name}（${ME.roles[ME.me.role] || ME.me.role}${ME.me.unit ? '・' + ME.me.unit : ''}）`;
   const lb = $('line-bind');
   if (ME.me.line_bind_url && !ME.me.line_bound) { lb.hidden = false; lb.onclick = openLineBind; }
-  const tabs = [['inbox', '收件匣'], ...(ME.admin ? [['pages', '客戶專屬頁'], ['members', '成員'], ['settings', '設定'], ['audit', '稽核紀錄']] : [])];
+  const tabs = [['inbox', '收件匣'], ['overview', '總覽'], ['vendors', '廠商名單'], ...(ME.admin ? [['pages', '客戶專屬頁'], ['members', '成員'], ['settings', '設定'], ['audit', '稽核紀錄']] : [])];
   $('tabs').innerHTML = tabs.map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('');
   $('tabs').onclick = (e) => { const t = e.target.closest('button'); if (t) go(t.dataset.t); };
   await go('inbox');
@@ -164,6 +173,8 @@ async function go(tab) {
   $('view').innerHTML = '<div class="card muted">載入中…</div>';
   try {
     if (tab === 'inbox') await renderInbox();
+    if (tab === 'overview') await renderOverview();
+    if (tab === 'vendors') await renderVendors();
     if (tab === 'pages') await renderPages();
     if (tab === 'members') await renderMembers();
     if (tab === 'settings') await renderSettings();
@@ -299,7 +310,7 @@ async function setupGo() {
 async function renderInbox() {
   INBOX = (await call('GET', 'b2b_list')).inquiries;
   const setup = await setupCard().catch(() => '');
-  const rows = INBOX.filter((q) => FILTER === 'all' || (FILTER === 'open' ? OPEN_SET.has(q.status) : q.status === FILTER));
+  const rows = INBOX.filter((q) => FILTER === 'all' || (FILTER === 'open' ? OPEN_SET.has(q.status) : FILTER === 'overdue' ? q.overdue : q.status === FILTER));
   const late = INBOX.filter((q) => q.overdue).length;
   const push = ME.push && ME.push.exhausted
     ? `<div class="card small" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412">本月用米亞推播的 LINE 通知已達上限（${ME.push.used}／${ME.push.limit} 則），新洽詢與期限提醒暫停推播，請直接看收件匣。上限在「設定」可以調整——這個額度跟記者那邊共用，請不要調太高。</div>` : '';
@@ -307,7 +318,7 @@ async function renderInbox() {
     <div class="card">
       <div class="row">
         <select id="flt" style="width:auto">
-          <option value="open">處理中</option><option value="all">全部</option>
+          <option value="open">處理中</option><option value="overdue">逾期</option><option value="all">全部</option>
           ${Object.entries(ME.statuses).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}
         </select>
         <button class="btn small" id="new-q" type="button" style="margin-left:auto">＋ 新增洽案</button>
@@ -434,6 +445,64 @@ async function renderPages() {
       || '<tr><td colspan="4" class="muted">還沒有企業場。到收件匣打開一筆洽詢單，按「建立客戶專屬頁」。</td></tr>'}</tbody></table>
   </div>`;
   $('view').querySelectorAll('a[data-q]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); go('inbox').then(() => openInquiry(a.dataset.q)); }; });
+}
+
+/* ── 總覽與廠商名單（批次 217）──────────────────────
+   只讀 b2b_list 的摘要（公司、狀態、期限、承辦），算法在 /b2b-overview.js。要看聯絡方式一樣得點開單筆。 */
+const openFromList = (id) => go('inbox').then(() => openInquiry(id));
+const statusPill = (s) => `<span class="pill ${s === 'new' ? 'new' : s === 'won' ? 'won' : ''}">${esc(ME.statuses[s] || s)}</span>`;
+const scopeNote = () => (ME.admin ? '全部洽案' : '我承辦的洽案');
+
+async function renderOverview() {
+  INBOX = (await call('GET', 'b2b_list')).inquiries;
+  const O = B2BOverview;
+  const c = O.counts(INBOX), todo = O.todo(INBOX), r = O.responseBuckets(INBOX);
+  const stat = (filter, label, n, cls) => `<button type="button" class="stat ${cls || ''}" data-filter="${filter}"><b>${n}</b><span>${label}</span></button>`;
+  $('view').innerHTML = `
+    <p class="muted small" style="margin-bottom:8px">${scopeNote()}，共 ${INBOX.length} 筆。點數字看清單。</p>
+    <div class="stats">${stat('new', '待聯繫', c.waiting)}${stat('overdue', '逾期未聯繫', c.overdue, c.overdue ? 'late' : '')}${stat('proposing', '提案中', c.proposing)}${stat('won', '目前成案', c.won)}</div>
+    <div class="card"><h2 style="font-size:1rem">待聯繫（期限近的在前）</h2>
+      <table style="margin-top:8px"><thead><tr><th>公司</th><th class="hide">承辦</th><th>期限</th></tr></thead>
+      <tbody id="ov-todo">${todo.slice(0, 10).map((q) => `<tr class="click" data-id="${esc(q.id)}"><td>${esc(q.company)}<br><span class="muted small">${esc(q.id)}</span></td><td class="hide">${esc(q.owner_name || '未分派')}</td><td>${esc(day(q.due_at))}${q.overdue ? ' <span class="pill late">過期</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">沒有待聯繫的洽詢</td></tr>'}</tbody></table>
+      ${todo.length > 10 ? `<p class="muted small">另有 ${todo.length - 10} 筆，到收件匣看。</p>` : ''}</div>
+    <div class="card"><h2 style="font-size:1rem">各狀態件數</h2>
+      <table style="margin-top:8px"><tbody>${Object.entries(ME.statuses).map(([k, v]) => `<tr><td>${esc(v)}</td><td>${INBOX.filter((q) => q.status === k).length}</td></tr>`).join('')}</tbody></table></div>
+    <div class="card"><h2 style="font-size:1rem">首次聯繫花了幾個工作天</h2>
+      ${r.total ? `<table style="margin-top:8px"><tbody><tr><td>2 個工作天內</td><td>${r.fast}</td></tr><tr><td>3–5 個工作天</td><td>${r.mid}</td></tr><tr><td>超過 5 個工作天</td><td>${r.slow}</td></tr></tbody></table>` : '<p class="muted small" style="margin-top:6px">還沒有可以計算的洽詢。</p>'}
+      <p class="muted small" style="margin-top:6px">只算已聯繫、提案中、成案的洽詢（${r.total} 筆）；工作天＝週一到週五，不扣國定假日；同仁補登「建立時就已聯繫」的不算。</p></div>`;
+  $('view').querySelectorAll('[data-filter]').forEach((b) => { b.onclick = () => { FILTER = b.dataset.filter; go('inbox'); }; });
+  $('ov-todo').onclick = (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) openFromList(tr.dataset.id); };
+}
+
+async function renderVendors() {
+  INBOX = (await call('GET', 'b2b_list')).inquiries;
+  const all = B2BOverview.vendors(INBOX);
+  const spam = INBOX.filter((q) => q.status === 'spam').length;
+  $('view').innerHTML = `<div class="card">
+    <div class="row"><input type="text" id="vd-q" placeholder="搜尋公司名稱" aria-label="搜尋公司名稱" style="max-width:280px"><span class="muted small" id="vd-count" style="margin-left:auto"></span></div>
+    <p class="muted small" style="margin-top:6px">${scopeNote()}，一家公司一列（名稱寫法相近的併在一起，原本的寫法列在下面）。${spam ? `標為無效的 ${spam} 筆不列入。` : ''}</p>
+    <table style="margin-top:8px"><thead><tr><th>公司</th><th>洽案</th><th>最新狀態</th><th class="hide">最近更新</th><th class="hide">承辦</th></tr></thead><tbody id="vd-body"></tbody></table></div>`;
+  const draw = () => {
+    const rows = B2BOverview.searchVendors(all, $('vd-q').value);
+    $('vd-count').textContent = `${rows.length} 家`;
+    $('vd-body').innerHTML = rows.map((v, i) => `<tr class="click" data-i="${i}" tabindex="0"><td>${esc(v.name)}${v.aliases.length ? `<br><span class="muted small">另有寫法：${v.aliases.map(esc).join('、')}</span>` : ''}</td>
+      <td>${v.total}${v.open ? `<br><span class="muted small">未結 ${v.open}</span>` : ''}</td><td>${statusPill(v.latest)}</td><td class="hide">${esc(day(v.updated))}</td><td class="hide">${esc(v.owners.join('、') || '未分派')}</td></tr>`).join('')
+      || '<tr><td colspan="5" class="muted">沒有符合的公司</td></tr>';
+    const toggle = (tr) => {
+      if (tr.nextElementSibling?.classList.contains('vd-sub')) { tr.nextElementSibling.remove(); return; }
+      const sub = document.createElement('tr');
+      sub.className = 'vd-sub';
+      sub.innerHTML = `<td colspan="5">${rows[+tr.dataset.i].items.map((q) => `<div class="row" style="padding:4px 0"><a href="#" data-q="${esc(q.id)}">${esc(q.id)}</a><span class="muted small">${esc(day(q.created_at))}・${esc(q.topic || '—')}</span>${statusPill(q.status)}</div>`).join('')}</td>`;
+      sub.querySelectorAll('a[data-q]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); openFromList(a.dataset.q); }; });
+      tr.after(sub);
+    };
+    $('vd-body').querySelectorAll('tr[data-i]').forEach((tr) => {
+      tr.onclick = () => toggle(tr);
+      tr.onkeydown = (e) => { if (e.key === 'Enter') toggle(tr); };
+    });
+  };
+  $('vd-q').oninput = draw;
+  draw();
 }
 
 /* ── 成員（管理員）─────────────────────────────────── */
