@@ -60,7 +60,7 @@ GitHub Actions（`.github/workflows/test.yml`）每個 PR 與 main 推送都會�
 - **會踩到 Google Sheets 的讀取額度**（每分鐘 60 次、全站共用）。公開入口讀活動表一律走 `lib/events-table.js` 的快取，不要各自 `readRange('events!…')`。
 - **管理員與編輯碼的比對一律走 `lib/auth.js`**（`requireAdmin()`、`codeMatches()`），不要自己寫 `password !== …`——那樣在密碼沒設定時會放行。
 - **「絕對不能發生」的事擋在程式出口**，不是寫在 prompt：繁體字（`lib/zh-tw.js` 的 `toTraditionalTW()`）、發布閘門（`lib/event-status.js`）、網頁問答一定要有媒體名稱（`api/chat.js`）、管理員驗證（`lib/auth.js`）。
-- 新增後台頁面時，要把它加進 `vercel.json` 的安全標頭規則（`test/test-batch110.mjs` 會逐頁檢查）。
+- 安全標頭（`vercel.json`）預設**全部頁面都不給別的網站用 iframe 嵌入**，只豁免記者看的公開頁（`/event`、`/register`、`guide.html`、短網址 `/t`、`/n`、`/i`）。新增後台頁不用改設定；要讓某個新的公開頁可以被嵌入，才改豁免清單（`test/test-batch110.mjs` 會逐頁檢查）。
 - **企業場不出現在記者看得到的地方**：活動類型是企業說明會／技術媒合會／客戶參訪／技術交流會的場次，以及報名對象選「企業」的報名，米亞的清單、公開列表、搜尋引擎都看不到（LINE-PLAN.md 第 8 節，`lib/audience.js`）。新增任何「列出活動」的入口，要先想清楚企業場該不該在裡面。
 - **寫入 Sheets 不是每一種都能重送**：`appendRows()`（加一列）與 `batchUpdate()`（刪列、加分頁）逾時或 500 時不重試，免得多一列或刪錯列（批次 117，見 `lib/sheets.js`）。新增會呼叫模型的地方，記得接 `logAiUsage()`（`test-batch117` 會檢查）。
 - **業發處的東西不能影響記者與既有功能**（朱朱 10/8：「務必確保不要影響既有的功能與媒體之使用」）：客戶資料只放 `B2B_SPREADSHEET_ID` 那本，沒設定就整套停用、絕不退回記者會那本（`lib/b2b.js` 的 `db()`）；業發處的 LINE 通知有每月上限（跟米亞共用推播額度）；企業場的 AI 可以用另一把金鑰（`ANTHROPIC_API_KEY_BUSINESS`）。測試的 `test/loader.mjs` 沒有接業發處那本，記者那邊的任何一條路碰到業發處的資料就會報錯，CI 的第三輪就是靠這個抓。兩邊共用的每一樣東西（推播額度、Sheets 額度、AI 警報、登入失敗的計數…）都要有一道擋，盤點表在 [批次 119 的紀錄](docs/batches/10-batch-117.md) 第三節；新增共用的東西時照著補一列。
