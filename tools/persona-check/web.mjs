@@ -13,6 +13,7 @@ import { register } from 'node:module';
 register('../../test/loader-82.mjs', import.meta.url);
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os';
 import { createRequire } from 'node:module';
+import { pathToFileURL } from 'node:url';
 import { PNG } from 'pngjs';
 
 const ROOT = path.join(import.meta.dirname, '..', '..');
@@ -26,7 +27,8 @@ let chromium;
 try { ({ chromium } = await import('playwright')); }
 catch { ({ chromium } = createRequire('/opt/node-tools/')('playwright')); }
 
-const S = await import(path.join(ROOT, 'test', 'fakes-sheets82.mjs'));
+// Windows 的絕對路徑要轉成 file:// 才能 import
+const S = await import(pathToFileURL(path.join(ROOT, 'test', 'fakes-sheets82.mjs')).href);
 const { book, books } = S;
 
 // ── 日期（相對今天，不寫死）──
@@ -88,7 +90,7 @@ function assistantTurn(body) {
   }
   const q = lastUserText(body.messages);
   if (/刪除|刪掉/.test(q)) return msg([{ type: 'text', text: '刪除我做不到喔，請到後台活動卡片上操作。' }]);
-  if (/新增.*記者/.test(q)) return toolUse('propose_action', { kind: 'add_reporter', name: '王曉明', outlet: '中國時報', email: 'Wang.XM＠chinatimes.com', beat: '半導體' });
+  if (/新增.*記者/.test(q)) return toolUse('propose_action', { kind: 'add_reporter', name: '王曉明', outlet: '中國時報', email: 'Wang.XM＠chinatimes.com', beat: '新竹工研院線' });
   if (/草稿/.test(q)) return toolUse('propose_action', { kind: 'create_event_draft', name: '量子運算前瞻論壇', event_date: '11/20', venue: '工研院中興院區' });
   if (/記住/.test(q)) return toolUse('propose_action', { kind: 'remember', content: '「四足」指的是經濟部四足機器人那場記者會' });
   if (/問了什麼|問答/.test(q)) return toolUse('questions', { days: 7 });
@@ -133,7 +135,7 @@ const handlers = {};
 async function api(name) {
   if (!(name in handlers)) {
     const f = path.join(ROOT, 'api', `${name}.js`);
-    handlers[name] = fs.existsSync(f) ? (await import(f)).default : null;
+    handlers[name] = fs.existsSync(f) ? (await import(pathToFileURL(f).href)).default : null;
   }
   return handlers[name];
 }
@@ -383,7 +385,7 @@ console.log('\n── 主管：後台與米亞助理 ──');
   await shot(page, 'boss-3-card.png');
   await page.locator('.mia-card').last().locator('button.ok').click();
   await page.waitForFunction(() => /已完成|沒有成功/.test(document.querySelector('.mia-card:last-of-type .st')?.textContent || ''));
-  check('按「確認執行」→ 名單真的多了王曉明（N0001、路線半導體）', rows('media_roster').some((r) => r[0] === 'N0001' && r[1] === '王曉明' && r[3] === '半導體' && r[4] === 'wang.xm@chinatimes.com'), JSON.stringify(rows('media_roster').at(-1)));
+  check('按「確認執行」→ 名單真的多了王曉明（N0001、新竹工研院線）', rows('media_roster').some((r) => r[0] === 'N0001' && r[1] === '王曉明' && r[3] === '新竹工研院線'&& r[4] === 'wang.xm@chinatimes.com'), JSON.stringify(rows('media_roster').at(-1)));
 
   reply = await ask('幫我開一個活動草稿：量子運算前瞻論壇，11/20，在中興院區');
   await page.waitForFunction(() => document.querySelectorAll('.mia-card').length >= 2);
@@ -497,7 +499,7 @@ console.log('\n── 同事：記者名單（共用連結）與名片翻拍、�
   check('改地點按儲存 → 活動表真的更新', rows('events').find((r) => r[0] === 'med')[12] === '工研院中興院區 中興文薈廳', rows('events').find((r) => r[0] === 'med')[12]);
   await shot(page, 'coll-2-edit.png');
   // 批次 171：同仁編輯頁——同一套提示與確認
-  await page.goto(`${base}/edit?id=pre171&code=code171`);
+  await page.goto(`${base}/edit?id=pre171&code=code171&guide=0`); // 這一段驗的是完整表單（批次 216 起草稿可能先開精靈）
   await page.waitForFunction(() => document.getElementById('input-kb')?.value !== '');
   let pnow = (await page.textContent('#pre-event-now')) || '';
   check('★ 同仁編輯頁：媒體邀請函就在知識庫下面，上面那一行講「記者現在…就會拿到上面整份知識庫」', /還沒填邀請函：記者現在在 LINE 和網頁問米亞/.test(pnow) && await page.locator('#input-invite-letter').isVisible(), pnow);
@@ -558,7 +560,7 @@ console.log('\n── 廠商：技術合作洽詢單 ──');
   await page0.waitForTimeout(800);
   check('業發處還沒填個資告知 → 洽詢單顯示「暫停線上收件」', /暫停線上收件/.test(await page0.textContent('body')));
   await page0.context().close();
-  const B = await import(path.join(ROOT, 'lib', 'b2b.js'));
+  const B = await import(pathToFileURL(path.join(ROOT, 'lib', 'b2b.js')).href);
   books.B2B ||= {};
   books.B2B.b2b_settings = [['key', 'value'], ['privacy', B.INQUIRY_PRIVACY_TEMPLATE || '個人資料蒐集告知：依個人資料保護法…'], ['topics', '先進封裝\n智慧醫療\n電池材料'], ['sla_days', '3']];
   B.resetB2BState();
