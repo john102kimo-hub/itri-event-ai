@@ -68,6 +68,7 @@
   .stat span { color: var(--muted); font-size: .82rem; }
   .stat.late b { color: var(--danger); }
   .vd-sub td { background: #f9fafb; }
+  .sources { margin: 4px 0 0 20px; font-size: .85rem; overflow-wrap: anywhere; }
   @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
@@ -370,6 +371,7 @@ async function openInquiry(id) {
       </dl>
       ${q.notes ? `<div class="notes">${esc(q.notes)}</div>` : ''}
       <div class="page-box" id="q-page"><span class="muted small">檢查客戶專屬頁…</span></div>
+      ${q.status === 'spam' ? '' : '<div class="page-box" id="q-intel"></div>'}
       <div class="grid2">
         <div><label class="f" for="q-status">狀態</label><select id="q-status">${Object.entries(ME.statuses).map(([k, v]) => `<option value="${k}"${k === q.status ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
         <div><label class="f" for="q-owner">承辦人（改派會通知新的承辦人）</label><select id="q-owner"><option value="">未分派</option>${ME.members.map((m) => `<option value="${esc(m.id)}"${m.id === q.owner ? ' selected' : ''}>${esc(m.name)}${m.unit ? '（' + esc(m.unit) + '）' : ''}</option>`).join('')}</select></div>
@@ -386,7 +388,41 @@ async function openInquiry(id) {
     } catch (e) { toast(e.message); $('q-save').disabled = false; }
   };
   loadPageBox(q);
+  intelBox(q);
   $('q-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+/* ── AI 事前功課（批次 218）─────────────────────────────
+   按了才跑。送出去的只有公司名稱（伺服器從這筆洽詢讀，規則在 lib/b2b-intel.js）。
+   回來的內容與網站標題是外部資料：一律用 textContent。 */
+function intelBox(q) {
+  const box = $('q-intel');
+  if (!box) return;
+  const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+  const button = el('button', 'btn outline', '整理這家公司的公開資訊');
+  button.type = 'button';
+  const msg = el('div', 'err');
+  const out = el('div');
+  box.replaceChildren(el('div', 'lab', 'AI 事前功課'),
+    el('div', 'muted small', '按下去會把「公司名稱」送到外部 AI 與網路搜尋（聯絡人、需求內容不會送）。大約要半分鐘。'),
+    button, msg, out);
+  button.onclick = async () => {
+    if (!confirm(['會把下面這個公司名稱送到外部 AI 與網路搜尋：', q.company, '名稱裡沒有個人資料的話，按「確定」。'].join('\n\n'))) return;
+    button.disabled = true; button.textContent = '整理中…'; msg.textContent = '';
+    try {
+      const r = await call('POST', 'b2b_intel', { id: q.id });
+      const note = el('div', 'muted small', `AI 彙整，請人工查核。整理時間 ${when(r.created_at)}${r.cached ? '（7 天內整理過，直接顯示）' : ''}；〔數字〕對應下面的來源，沒有標號的句子沒有來源。`);
+      const list = el('ol', 'sources');
+      for (const s of r.sources) {
+        const a = el('a', '', s.title || s.host);
+        if (/^https?:\/\//i.test(s.url)) { a.href = s.url; a.target = '_blank'; a.rel = 'noopener noreferrer'; }
+        const li = el('li'); li.append(a, el('span', 'muted small', `　${s.host}`)); list.append(li);
+      }
+      out.replaceChildren(note, el('div', 'notes', r.content), el('div', 'lab', '來源'), list);
+      button.textContent = '重新顯示';
+    } catch (e) { msg.textContent = e.message; button.textContent = '整理這家公司的公開資訊'; }
+    button.disabled = false;
+  };
 }
 
 /* ── 客戶專屬頁（批次 153）────────────────────────────────

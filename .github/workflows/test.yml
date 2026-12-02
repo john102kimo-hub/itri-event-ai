@@ -17,7 +17,8 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 三輪全套實測 5～9 分鐘（2026-12-02），10 分鐘的上限快碰到了；超時會被當成測試失敗
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
