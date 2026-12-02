@@ -542,6 +542,16 @@
     #mic-check { grid-template-columns: 1fr; }
     #mic-check-btn { justify-content: center; }
   }
+  /* 批次 219：訓練對象。非記者時換掉副標與說明卡、固定顯示「不報價、不承諾」 */
+  #with-picker { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+  #subtitle-alt, #info-alt { display: none; }
+  body[data-with] #event-subtitle, body[data-with] #info-card { display: none; }
+  body[data-with] #subtitle-alt { display: block; margin: 0; font-size: 0.8rem; opacity: 0.85; }
+  body[data-with] #info-alt { display: block; width: min(100% - 32px, 720px); margin: 14px auto 0; padding: 12px 16px; border: 1px solid var(--border); border-radius: 12px; background: #fff; font-size: 0.9rem; line-height: 1.7; }
+  body.started #info-alt { display: none; }
+  #counterpart-note { flex-shrink: 0; padding: 7px 16px; text-align: center; font-size: 0.84rem; font-weight: 700; color: #92400e; background: #fffbeb; border-bottom: 1px solid #fde68a; }
+  #counterpart-note[hidden] { display: none; }
+  @media (max-width: 600px) { #with-picker { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
@@ -556,6 +566,7 @@
   <div id="header-text">
     <h1 id="event-title">媒體訓練模式</h1>
     <p id="event-subtitle">AI 記者實戰演練</p>
+    <p id="subtitle-alt"></p>
   </div>
   <a id="back-link" href="/"><i class="ti ti-arrow-left"></i> <span id="back-label">回後台</span></a>
 </div>
@@ -567,6 +578,8 @@
   </div>
   <div id="progress-track"><div id="progress-fill"></div></div>
 </div>
+<!-- 批次 219：客戶／委員演練固定顯示，放在捲動區外面才不會捲掉 -->
+<div id="counterpart-note" role="note" hidden>現場不報價、不承諾。金額、時程與成效請說「回去確認後回覆」。</div>
 
 <!-- 批次 72：說明卡、媒體橫幅、對話、開始區、結算報告全部放進同一個捲動區。
      舊版它們各自佔一塊固定高度，手機上作答時對話區只剩兩百多 px，評分泡泡幾乎看不到。 -->
@@ -575,6 +588,7 @@
     <i class="ti ti-info-circle"></i>
     <span>AI 將扮演犀利記者向您提問，<strong>直接用講的回答就好</strong>，不用打字。每題請在 <strong>30 秒到 1 分鐘內把重點講完</strong>——這是記者真正用得到的長度。每題回答後 AI 會就您講的內容與長度評分。題數可選 <strong>3 題（快速）</strong>或 <strong>5 題（完整）</strong>，練完會給您一份帶得走的重點。</span>
   </div>
+  <div id="info-alt"></div>
 
   <div id="outlet-banner"></div>
 
@@ -590,8 +604,10 @@
       </div>
     </div>
     <div id="last-session" style="display:none"></div>
+    <div class="sec-label"><b>今天要練的對象</b></div>
+    <div id="with-picker"></div>
     <div id="who-ask" class="sec-label">
-      <b><span class="step">1</span> 今天受訪的是誰</b>
+      <b><span class="step">1</span> <span id="who-title">今天受訪的是誰</span></b>
       <small>題目會跟著您的職務換一批——院長被問的跟所長被問的，本來就不是同一批問題。</small>
     </div>
     <div id="role-picker"></div>
@@ -599,7 +615,7 @@
     <div id="qcount-picker"></div>
     <div class="sec-label">
       <b><span class="step">3</span> 基本資料 <em>選填</em></b>
-      <small>方便主管追蹤訓練紀錄；填了負責的領域，記者會問得更準。練完一場後，題目、您的回答和分數會記在後台，公關可以看到大家練了哪些題。</small>
+      <small>方便主管追蹤訓練紀錄；填了負責的領域，<span id="focus-hint-who">記者</span>會問得更準。練完一場後，題目、您的回答和分數會記在後台，公關可以看到大家練了哪些題。</small>
     </div>
     <input id="trainee-input" type="text" maxlength="40"
            placeholder="您的姓名／職稱" aria-label="您的姓名／職稱（選填）">
@@ -615,7 +631,7 @@
 
     <div class="start-cta">
       <button id="start-btn">
-        <i class="ti ti-player-play"></i> 開始媒體訓練
+        <i class="ti ti-player-play"></i> <span id="start-label">開始媒體訓練</span>
       </button>
     </div>
   </div>
@@ -766,6 +782,58 @@ const ROLES = [
 ];
 const ROLE_LS_KEY = 'itri_trainee_role';
 let traineeRole = 'other';
+
+// ── 今天要練的對象（批次 219）────────────────────────────────────────────
+// ⚠️ id 與 label 要跟 lib/training-persona.js 的 INTERLOCUTORS 一模一樣（test-batch219 比對）。
+// 記者那一組是 null：畫面文字維持 HTML 原本寫的，不經過這裡改。
+const INTERLOCUTORS = [
+  { id: 'media', label: '記者', hint: '媒體專訪', texts: null },
+  { id: 'client', label: '企業客戶', hint: '技術合作洽談', texts: {
+    subtitle: '企業客戶洽談演練', bubble: 'AI 客戶', who: '客戶', start: '開始洽談演練', record: '洽談演練紀錄', typing: '客戶正在想下一個問題…',
+    info: 'AI 扮演正在評估合作的企業客戶向您提問（虛構人物）。每題請在 30 秒到 1 分鐘內把重點講完，回答後會就聽懂需求、講得清楚、界線與下一步評分。' } },
+  { id: 'reviewer', label: '政府審查委員', hint: '計畫審查答詢', texts: {
+    subtitle: '審查委員答詢演練', bubble: 'AI 委員', who: '委員', start: '開始答詢演練', record: '答詢演練紀錄', typing: '委員正在想下一個問題…',
+    info: 'AI 扮演計畫審查委員向您提問（虛構人物）。每題請在 30 秒到 1 分鐘內把重點講完，回答後會就論點佐證、效益經費、風險與界線評分。' } },
+];
+const NO_QUOTE_RULE = '提醒：現場不報價、不承諾。';
+let interlocutor = 'media';
+const counterpartTexts = () => (INTERLOCUTORS.find((x) => x.id === interlocutor) || INTERLOCUTORS[0]).texts;
+
+/** 依這一場的對象換畫面文字與固定提醒。開始、單題重練、接著練、再練一場都會經過這裡。 */
+function applyInterlocutor() {
+  const t = counterpartTexts();
+  if (t) document.body.setAttribute('data-with', interlocutor); else document.body.removeAttribute('data-with');
+  const set = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v || ''; };
+  set('subtitle-alt', t && t.subtitle);
+  set('info-alt', t && t.info);
+  const label = document.getElementById('start-label');
+  if (label) label.textContent = t ? t.start : '開始媒體訓練';
+  const focus = document.getElementById('focus-hint-who');
+  if (focus) focus.textContent = t ? t.who : '記者';
+  const note = document.getElementById('counterpart-note');
+  if (note) note.hidden = !t;
+  set('who-title', t ? '您的職務' : '今天受訪的是誰');
+  const h = document.getElementById('event-title');
+  if (h) h.textContent = h.textContent.replace(t ? /— 媒體訓練$/ : /— 主管訓練$/, t ? '— 主管訓練' : '— 媒體訓練');
+  if (t) { const b = document.getElementById('outlet-banner'); if (b) b.style.display = 'none'; }
+}
+
+function renderInterlocutorPicker() {
+  document.getElementById('with-picker').innerHTML = INTERLOCUTORS.map((x, i) =>
+    `<button type="button" class="role-chip${x.id === interlocutor ? ' on' : ''}" data-with-i="${i}">`
+    + `<b>${escHtml(x.label)}</b><span>${escHtml(x.hint)}</span></button>`).join('');
+}
+function pickInterlocutor(i) {
+  const x = INTERLOCUTORS[i];
+  if (!x) return;
+  interlocutor = x.id;
+  sessionOutlet = null;
+  serverHist = []; serverHistFor = '';
+  renderInterlocutorPicker();
+  applyInterlocutor();
+  renderLastSession();
+  loadServerHistory();
+}
 // 這場專訪是哪一家媒體。第一題由後端隨機挑一家真的存在的台灣媒體並回傳，
 // 之後幾題把同一個 id 帶回去——不帶的話每一題都會換一家，五題變成五個不同的記者
 // 輪流上來，練不到「被同一個記者追著打」。
@@ -834,7 +902,7 @@ function saveSession() {
   if (isDrill) return;   // 單題重練不值得接著練，也不要蓋掉剛結束那場的狀態
   try {
     sessionStorage.setItem(sessionKey(), JSON.stringify({
-      v: 1, eventId, total: MAX_Q, questionCount, reporterHist, sessionScores,
+      v: 1, eventId, interlocutor, total: MAX_Q, questionCount, reporterHist, sessionScores,
       voiceAnswerCount, sessionOutlet, role: traineeRole, log: sessionLog,
       pending: pendingStep, startedAt: sessionStartedAt, savedAt: Date.now(),
     }));
@@ -871,6 +939,10 @@ function restoreSession(s) {
   voiceAnswerCount = s.voiceAnswerCount || 0;
   sessionOutlet = s.sessionOutlet || null;
   if (ROLES.some((r) => r.id === s.role)) traineeRole = s.role;
+  // 暫存裡沒記對象＝改版前存的記者場次；不能沿用開始畫面剛好選著的那一個
+  interlocutor = INTERLOCUTORS.some((x) => x.id === s.interlocutor) ? s.interlocutor : 'media';
+  renderInterlocutorPicker();
+  applyInterlocutor();
   sessionLog = s.log || [];
   sessionStartedAt = s.startedAt || Date.now();
   pendingStep = s.pending || null;
@@ -914,21 +986,24 @@ let serverHist = [];
 let serverHistFor = '';
 async function loadServerHistory() {
   const name = document.getElementById('trainee-input').value.trim();
-  const tag = name + '|' + eventId;
+  const asked = interlocutor;
+  const tag = name + '|' + eventId + '|' + asked;
   if (!name || !eventId || tag === serverHistFor) return;
   try {
     const q = `action=history&event_id=${encodeURIComponent(eventId)}&trainee=${encodeURIComponent(name)}`
+      + (asked !== 'media' ? `&interlocutor=${asked}` : '')
       + (TRAINING_CODE ? `&code=${encodeURIComponent(TRAINING_CODE)}` : '');
     const r = await fetch('/api/training?' + q, { headers: TRAINING_PWD ? { 'X-Admin-Password': TRAINING_PWD } : {} });
     if (!r.ok) return;
     const d = await r.json();
+    if (asked !== interlocutor) return; // 等回應的時候換了對象
     serverHist = (d.sessions || []).filter((x) => x && x.avg != null);
     serverHistFor = tag; // 同一個姓名＋活動只問一次
   } catch (e) { /* 拿不到就用這台裝置記的，不影響練習 */ }
   renderLastSession();
 }
 function renderLastSession() {
-  const local = loadHistory().filter((x) => x && x.eventId === eventId && x.avg != null);
+  const local = loadHistory().filter((x) => x && x.eventId === eventId && x.avg != null && (x.interlocutor || 'media') === interlocutor);
   const h = serverHist.length ? serverHist : local;
   const el = document.getElementById('last-session');
   if (!h.length) { el.style.display = 'none'; return; }
@@ -1028,6 +1103,7 @@ function renderReport() {
   if (rep.bestQuote) {
     parts.push(`<h3>可以直接拿去用的一句</h3><blockquote>「${escHtml(rep.bestQuote)}」</blockquote>`);
   }
+  if (counterpartTexts()) parts.unshift(`<p><strong>${escHtml(NO_QUOTE_RULE)}</strong></p>`);
   if (rep.rounds.length > 1) {
     parts.push('<h3>各題分數</h3>' + rep.rounds.map((r, i) =>
       `<div class="q-row"><span class="q-score${r.score != null && r.score < 6 ? ' low' : ''}">${r.score != null ? escHtml(String(r.score)) : '—'}</span>`
@@ -1048,7 +1124,7 @@ function reportText(full) {
   const rep = buildReport();
   const d = new Date(sessionStartedAt || Date.now());
   const head = [
-    `【媒體訓練紀錄】${eventName}`,
+    counterpartTexts() ? `【${counterpartTexts().record}】${eventName}\n${NO_QUOTE_RULE}` : `【媒體訓練紀錄】${eventName}`,
     `${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`
       + `${sessionOutlet && sessionOutlet.name ? `｜《${sessionOutlet.name}》來訪（模擬）` : ''}`
       + `｜${rep.rounds.length} 題${rep.avg != null ? `｜平均 ${rep.avg} 分` : ''}`,
@@ -1060,7 +1136,7 @@ function reportText(full) {
   if (rep.bestQuote) out.push(`可以直接拿去用的一句\n「${rep.bestQuote}」`);
   out.push('各題\n' + rep.rounds.map((r, i) =>
     `第 ${i + 1} 題（${r.score != null ? r.score + ' 分' : '未評分'}${r.voice && r.sec ? `，講了 ${fmtTime(r.sec)}` : ''}）${shortQ(r.q)}`
-    + (full ? `\n\n【記者】${r.q}\n\n【我的回答】${r.a}\n\n【訓練師】\n${r.evalText}` : '')).join(full ? '\n\n──────────\n\n' : '\n'));
+    + (full ? `\n\n【${counterpartTexts() ? counterpartTexts().who : '記者'}】${r.q}\n\n【我的回答】${r.a}\n\n【訓練師】\n${r.evalText}` : '')).join(full ? '\n\n──────────\n\n' : '\n'));
   return out.join('\n\n');
 }
 
@@ -1087,7 +1163,7 @@ function downloadReport() {
   const a = document.createElement('a');
   const d = new Date(sessionStartedAt || Date.now());
   a.href = URL.createObjectURL(blob);
-  a.download = `媒體訓練紀錄_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.txt`;
+  a.download = `${counterpartTexts() ? counterpartTexts().record : '媒體訓練紀錄'}_${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.txt`;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
@@ -1144,6 +1220,11 @@ async function init() {
   document.getElementById('role-picker').addEventListener('click', (e) => {
     const chip = e.target.closest('.role-chip');
     if (chip) pickRole(Number(chip.dataset.i));
+  });
+  renderInterlocutorPicker(); // 對象每次進頁面都從「記者」開始（批次 219）
+  document.getElementById('with-picker').addEventListener('click', (e) => {
+    const chip = e.target.closest('[data-with-i]');
+    if (chip) pickInterlocutor(Number(chip.dataset.withI));
   });
 
   if (!TRAINING_CODE && !TRAINING_PWD) {
@@ -1447,6 +1528,7 @@ function startDrill() {
   MAX_Q = 1;
   sessionStartedAt = Date.now();
   enterTrainingLayout();
+  applyInterlocutor();
   if (sessionOutlet) showOutletBanner(sessionOutlet);
   addSystemMsg(`再答一次：上次這題 ${low.score} 分。先看一下剛才的建議，再開始。`);
   reporterHist.push({ role: 'assistant', content: low.q });
@@ -1479,7 +1561,7 @@ function finishTraining() {
   clearSavedSession();
   if (isDrill) { MAX_Q = Number(lsGet(Q_LS_KEY)) || 5; return; }   // 單題重練不記成一場
   rememberHistory({
-    at: Date.now(), eventId, total: rep.rounds.length, avg: rep.avg,
+    at: Date.now(), eventId, interlocutor, total: rep.rounds.length, avg: rep.avg,
     outlet: sessionOutlet && sessionOutlet.name ? sessionOutlet.name : '', fix: rep.fixes[0] || '',
   });
   logSession();
@@ -1493,8 +1575,15 @@ function personaPayload() {
     focus: document.getElementById('focus-input').value.trim(),
     outlet: sessionOutlet ? sessionOutlet.id : undefined,
     total: MAX_Q,   // 記者要知道這場只有幾題，題數少時才會直接挑最關鍵的角度問
+    interlocutor: interlocutor === 'media' ? undefined : interlocutor, // 記者場次送出去的內容跟以前一樣
   };
 }
+
+/** 選了客戶或委員，回來的卻不是（例如頁面是新的、伺服器還是舊的）：不要把記者的題目當成對方的話。 */
+function wrongCounterpart(data) {
+  return interlocutor !== 'media' && data.interlocutor !== interlocutor;
+}
+const WRONG_COUNTERPART = '這次回來的不是您選的對象。請重新整理頁面後再試一次。';
 
 /** 後端回來的媒體資料：記下來，之後幾題帶同一家，並且顯示給主管看。 */
 function adoptOutlet(data) {
@@ -1561,6 +1650,7 @@ async function askNextQuestion() {
       showRetry(data.error || '沒有取得問題，可能是連線或伺服器忙碌。', askNextQuestion);
       return;
     }
+    if (wrongCounterpart(data)) { isWaiting = false; showRetry(WRONG_COUNTERPART, askNextQuestion); return; }
 
     adoptOutlet(data);
     reporterHist.push({ role: 'assistant', content: data.reply });
@@ -1652,6 +1742,7 @@ async function evaluateAnswer(seconds, viaVoice) {
         () => evaluateAnswer(seconds, viaVoice));
       return;
     }
+    if (wrongCounterpart(evalData)) { isWaiting = false; showRetry(WRONG_COUNTERPART, () => evaluateAnswer(seconds, viaVoice)); return; }
 
     adoptOutlet(evalData);
     const evalText = evalData.reply;
@@ -1749,7 +1840,7 @@ function updateTimeZone(sec) {
   status.classList.add('zone-' + zone);
   // 沒收到聲音的警告優先，不要被時間提示蓋掉
   if (!status.classList.contains('silent')) {
-    document.getElementById('rec-hint').textContent = ZONE_HINT[zone];
+    document.getElementById('rec-hint').textContent = zone === 'toolong' && counterpartTexts() ? '太長了，對方記不住重點' : ZONE_HINT[zone];
   }
 }
 
@@ -2244,6 +2335,7 @@ async function logSession() {
         mode: 'log_session',
         event_id: eventId,
         trainee: document.getElementById('trainee-input').value.trim(),
+        interlocutor: interlocutor === 'media' ? undefined : interlocutor,
         scores: sessionScores,
         // 每一題的題目、回答、分數：後台「問答分析 → 主管訓練」看得到大家練了什麼（批次 150）
         turns: collectRounds().map((r) => ({ q: r.q, a: r.a, score: r.score, voice: r.voice })),
@@ -2288,7 +2380,7 @@ function addReporterMsg(text, { log = false } = {}) {
   el.className = 'msg reporter';
   el.innerHTML = `
     <div class="avatar"><i class="ti ti-microphone"></i></div>
-    <div class="bubble"><span class="label">AI 記者</span><br>${escHtml(text)}</div>`;
+    <div class="bubble"><span class="label">${counterpartTexts() ? counterpartTexts().bubble : 'AI 記者'}</span><br>${escHtml(text)}</div>`;
   document.getElementById('messages').appendChild(el);
   el.scrollIntoView({ behavior: 'smooth', block: 'end' });
 }
@@ -2355,7 +2447,7 @@ function showTyping(type) {
   const hint = el.querySelector('.wait-hint');
   const say = (t) => { if (hint && document.getElementById('typing') === el) hint.textContent = t; };
   typingTimers.push(setTimeout(() => say(type === 'eval'
-    ? '訓練師正在看您的回答，通常 10–20 秒…' : '記者正在準備問題…'), 5000));
+    ? '訓練師正在看您的回答，通常 10–20 秒…' : counterpartTexts() ? counterpartTexts().typing : '記者正在準備問題…'), 5000));
   typingTimers.push(setTimeout(() => say('比平常久一點，再等一下；真的沒回應會出現「再試一次」。'), 25000));
 }
 
