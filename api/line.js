@@ -249,7 +249,7 @@ async function handleEvent(ev) {
 
   // 職員模式（批次 4）：密語比對與已登入狀態一律最優先判斷，整段接管、不再往下走
   // #代碼／reporter 流程——職員用自然語言下所有指令，不用記兩套語法。
-  if (isPasscodeMatch(text)) {
+  if (isPasscodeMatch(text, userId)) {
     markStaff();
     if (await isStaffAuthenticated(userId)) {
       await replyOrPush(replyToken, userId, '您已經是職員模式了，直接問我就可以，不用再輸入一次密語。', STAFF_HOME_CHIPS);
@@ -270,7 +270,7 @@ async function handleEvent(ev) {
   }
   // 同仁模式（批次 138）：另一組密語，給一般同事。排在職員密語之後——兩組設成同一個字時職員優先，
   // 不會有人因為設定重複被降成同仁。已經是職員的人打同仁密語：不降級、也不另外寫一列。
-  if (isColleaguePasscodeMatch(text)) {
+  if (isColleaguePasscodeMatch(text, userId)) {
     markStaff();
     if (await isStaffAuthenticated(userId)) {
       await replyOrPush(replyToken, userId, '您已經是職員模式了，功能比同仁模式完整，不用再輸入同仁密語。', STAFF_HOME_CHIPS);
