@@ -204,7 +204,7 @@ console.log('\n── 七、舊的 18 欄洽詢表、改狀態不洗掉專屬頁
 console.log('\n── 八、頁面與結構 ──');
 {
   const pg = read('public/b2b.html');
-  check('洽詢單詳情頁：有「建立客戶專屬頁」按鈕；有了就顯示活動頁與編輯連結、可複製', /建立客戶專屬頁/.test(pg) && /b2b_customer_page/.test(pg) && /編輯連結（給同仁，不用密碼）/.test(pg) && /copyText\(url\)/.test(pg));
+  check('洽詢單詳情頁：有「建立客戶專屬問答頁」按鈕（批次 225 前叫建立客戶專屬頁）；有了就顯示活動頁與編輯連結、可複製', /建立客戶專屬問答頁/.test(pg) && /b2b_customer_page/.test(pg) && /編輯連結（給同仁，不用密碼）/.test(pg) && /copyText\(url\)/.test(pg));
   check('★ 說清楚只會帶公司名稱、草稿客戶打不開、要發布', /只會帶公司名稱/.test(pg) && /客戶現在還打不開/.test(pg));
   check('★ 連結用 textContent 放（不經過 innerHTML）', /code\.textContent = url/.test(pg));
   const fns = fs.readdirSync(path.join(ROOT, 'api')).filter((f) => f.endsWith('.js'));

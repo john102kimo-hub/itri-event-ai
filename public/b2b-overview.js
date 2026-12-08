@@ -96,5 +96,44 @@
     return rows.filter((v) => [v.name, ...v.aliases].some((n) => flat(n).includes(raw)));
   }
 
-  globalThis.B2BOverview = { counts, todo, responseBuckets, businessDays, companyKey, vendors, searchVendors };
+  // ── 洽案管理看得懂（批次 225）：只改「顯示的字」，試算表裡存的狀態代號與來源原文一個字都不動 ──
+  const STATUS_TEXT = { new: '等你聯繫', contacted: '已聯繫，談需求中', proposing: '提案中', won: '成案', closed: '已結案（沒成）', spam: '不是真的洽詢' };
+  const statusText = (s) => STATUS_TEXT[s] || String(s || '');
+
+  /** 來源欄是程式寫的標籤（web、企業場 xxx、業務新增、報名 xxx），換成同仁看得懂的話。 */
+  function sourceText(src) {
+    const s = String(src || '').trim();
+    if (!s || s === 'web') return '客戶自己填洽詢單';
+    // 「企業場 xxx」只是洽詢單網址上帶的活動代碼（沒有驗證、任何企業場都會帶），不能說成「客戶專屬頁」
+    if (/^企業場\s/.test(s)) return '從企業活動頁來';
+    if (s === '業務新增') return '同仁新增';
+    if (/^報名\s/.test(s)) return '活動報名時勾選';
+    return s;
+  }
+
+  /**
+   * 期限提示：只有「等你聯繫」才有意義（due_at 是「第一次聯繫」的期限，聯繫過就不再提示）。
+   * 寫日期、不寫「剩幾天」：倒數用整天算，跟伺服器用時刻判斷的「逾期」會對不上（期限明天早上、今天下午會變成「剩 0 天」卻沒逾期）。
+   * 逾期與否只看伺服器給的 overdue。回 { late, text } 或 null。
+   */
+  const WEEK = '日一二三四五六';
+  function dueHint(q) {
+    if (!q || q.status !== 'new') return null;
+    const due = ms(q.due_at);
+    if (!due) return null;
+    const d = new Date(due + 8 * 3600e3); // 台灣時間
+    const date = `${d.getUTCMonth() + 1}/${d.getUTCDate()}（${WEEK[d.getUTCDay()]}）`;
+    return q.overdue ? { late: true, text: `期限 ${date} 已過，請盡快聯繫` } : { late: false, text: `請在 ${date} 前聯繫` };
+  }
+
+  /** 每一筆的下一步（按鈕字＋打開後主要動作要改成的狀態）。結案、無效沒有下一步。 */
+  const NEXT = {
+    new: { label: '聯繫客戶', to: 'contacted', action: '已聯繫，記下結果' },
+    contacted: { label: '記下一步', to: 'proposing', action: '開始提案' },
+    proposing: { label: '更新進度', to: 'won', action: '成案了' },
+    won: { label: '看客戶資料', to: '', action: '' }
+  };
+  const nextStep = (q) => NEXT[q && q.status] || null;
+
+  globalThis.B2BOverview = { counts, todo, responseBuckets, businessDays, companyKey, vendors, searchVendors, statusText, sourceText, dueHint, nextStep, STATUS_TEXT };
 })();
