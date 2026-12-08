@@ -22,6 +22,8 @@
         "lib/assistant.js",
         "api/training.js",
         "lib/card-scan.js",
+        "parseCardReply()",
+        "lib/b2b-clients.js",
         "lib/router.js",
         "lib/staff.js",
         "api/geo.js"
