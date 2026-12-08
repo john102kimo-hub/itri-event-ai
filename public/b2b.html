@@ -86,6 +86,12 @@
   .chip.late b { color: #92400e; } .chip.late.on b { color: #fff; }
   .next-box { background: var(--primary-light); border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: .9rem; }
   .next-box .row { margin-top: 8px; }
+  /* 客戶頁（批次 226） */
+  h3.sec { font-size: .95rem; margin: 16px 0 6px; padding-top: 10px; border-top: 1px solid var(--border, #e5e7eb); }
+  .rec { padding: 8px 0; border-bottom: 1px dashed var(--border, #e5e7eb); font-size: .9rem; }
+  .rec:last-child { border-bottom: 0; }
+  .link-btn { background: none; border: 0; padding: 0 4px; color: var(--muted, #6b7280); text-decoration: underline; cursor: pointer; font-size: .8rem; }
+  .related { margin-top: 8px; font-size: .88rem; }
   .sources { margin: 4px 0 0 20px; font-size: .85rem; overflow-wrap: anywhere; }
   @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 </style>
@@ -148,8 +154,9 @@ const tabFromHash = (h) => { const t = String(h || '').replace(/^#/, ''); return
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get('k')) { store.set(KEY, hash.get('k')); hash.delete('k'); }
 const OPEN_Q = hash.get('q') || '';
+const OPEN_C = OPEN_Q ? '' : (hash.get('c') || ''); // 批次 226：#c=公司鍵 直接開客戶頁
 // #k=…&t=clients：個人連結直接開到某個分頁（走查截圖、側欄連結用）
-const START_TAB = OPEN_Q ? 'inbox' : tabFromHash(hash.get('t') || location.hash);
+const START_TAB = OPEN_Q ? 'inbox' : OPEN_C ? 'clients' : tabFromHash(hash.get('t') || location.hash);
 history.replaceState(null, '', location.pathname);
 
 let ME = null, TAB = 'inbox', FILTER = 'open', INBOX = [], TABS = [];
@@ -188,6 +195,7 @@ async function boot() {
   window.addEventListener('hashchange', () => { const t = tabFromHash(location.hash); if (t && t !== TAB) go(t); });
   await go(START_TAB || 'inbox');
   if (OPEN_Q) openInquiry(OPEN_Q);
+  else if (OPEN_C) openClient(OPEN_C);
 }
 function showLogin(msg) {
   $('main').hidden = true; $('login').hidden = false; $('login-err').textContent = msg || '';
@@ -253,7 +261,7 @@ function startGuide(open) {
   const body = `<ol class="small" style="margin:6px 0 0 18px;line-height:1.8">
       <li>按右上角「<b>綁定 LINE 通知</b>」，有新洽詢米亞會通知您（客戶填表的網址：<code>${esc(location.origin)}/inquiry</code>）。</li>
       <li>打開一筆洽案，照上面的「<b>下一步</b>」按鈕做：聯繫 → 提案 → 成案。自己接觸到的客戶按「<b>＋ 新增洽案</b>」。</li>
-      <li>談完的客戶都在「<b>客戶名單</b>」，同一家公司的洽案會排在一起。</li>
+      <li>「<b>客戶名單</b>」一家公司一頁：洽案、名片（可以拍照讀）、筆記、會談紀錄都放在那裡。</li>
     </ol>`;
   return open
     ? `<div class="card" id="guide" style="background:#f0fdf4;border-color:#bbf7d0"><h2 style="font-size:1rem">第一次使用？三個步驟</h2>${body}</div>`
@@ -431,6 +439,7 @@ async function openInquiry(id) {
       </dl>
       ${q.notes ? `<div class="notes">${esc(q.notes)}</div>` : ''}
       <div class="page-box" id="q-page"><span class="muted small">檢查客戶專屬問答頁…</span></div>
+      <div class="related" id="q-related" hidden></div>
       ${q.status === 'spam' ? '' : '<div class="page-box" id="q-intel"></div>'}
       <div class="grid2">
         <div><label class="f" for="q-status">狀態</label><select id="q-status">${Object.keys(ME.statuses).map((k) => `<option value="${k}"${k === q.status ? ' selected' : ''}>${esc(O.statusText(k))}</option>`).join('')}</select></div>
@@ -452,12 +461,32 @@ async function openInquiry(id) {
   if ($('q-next-go')) $('q-next-go').onclick = () => save($('q-next-go'), next.to);
   loadPageBox(q);
   intelBox(q);
+  relatedBox(q);
   $('q-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 /* ── AI 事前功課（批次 218）─────────────────────────────
    按了才跑。送出去的只有公司名稱（伺服器從這筆洽詢讀，規則在 lib/b2b-intel.js）。
    回來的內容與網站標題是外部資料：一律用 textContent。 */
+/* ── 相關資料提醒（批次 226）───────────────────────────
+   程式比對公司名稱與技術領域，只回數字（同領域的別家不回名稱），不呼叫模型。沒有就不顯示。 */
+async function relatedBox(q) {
+  const box = $('q-related');
+  if (!box || q.status === 'spam') return;
+  let r;
+  try { r = await call('GET', 'b2b_related', { id: q.id }); } catch { return; }
+  const s = r.same, f = r.field;
+  const parts = [s.inquiries && `其他洽案 ${s.inquiries} 筆`, s.contacts && `名片 ${s.contacts} 張`, s.meetings && `會談紀錄 ${s.meetings} 筆`, s.notes && `筆記 ${s.notes} 筆`, s.pages && '已有專屬問答頁'].filter(Boolean);
+  const lines = [];
+  if (s.total) lines.push(`<b>這家客戶已有資料可以參考：</b>${parts.join('、')}。<a href="#" id="q-related-go">打開客戶頁</a>`);
+  if (f.total) lines.push(`<span class="muted">同領域（${esc(f.label)}）的其他客戶有 ${f.inquiries} 筆洽案、${f.notes + f.meetings} 筆筆記與會談紀錄，可以到「客戶名單」找。</span>`);
+  if (!lines.length) return;
+  box.innerHTML = lines.join('<br>');
+  box.hidden = false;
+  const goBtn = $('q-related-go');
+  if (goBtn) goBtn.onclick = (e) => { e.preventDefault(); go('clients').then(() => openClient(r.key)); };
+}
+
 function intelBox(q) {
   const box = $('q-intel');
   if (!box) return;
@@ -546,40 +575,219 @@ async function renderPages() {
   $('view').querySelectorAll('a[data-q]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); go('inbox').then(() => openInquiry(a.dataset.q)); }; });
 }
 
-/* ── 客戶名單（批次 225，原「廠商名單」，批次 217）──────────────────────
-   只讀 b2b_list 的摘要（公司、狀態、期限、承辦），算法在 /b2b-overview.js。要看聯絡方式一樣得點開單筆。 */
+/* ── 客戶名單（批次 226：一家客戶一頁；批次 225 原「廠商名單」，批次 217）──────────────
+   清單只讀 b2b_list 的摘要與 b2b_clients 的數字（都不記稽核）；點了公司才開客戶頁（b2b_client，記稽核）。
+   名片：拍照 → 米亞讀出草稿 → 同仁確認才存，照片不留。會談紀錄不收錄音檔，只記錄音放在哪裡。
+   外部來的字（公司、姓名、筆記）一律 esc()。 */
 const openFromList = (id) => go('inbox').then(() => openInquiry(id));
-const scopeNote = () => (ME.admin ? '全部洽案' : '我承辦的洽案');
+const scopeNote = () => (ME.admin ? '全部洽案與紀錄' : '我承辦的洽案，和我自己記的名片、筆記');
+const RECORDING_PLACES = ['地端', '個人電腦', '未保存'];
+
+function mergeClients(inquiries, extra) {
+  const rows = O.vendors(inquiries).map((v) => ({ ...v, contacts: 0, notes: 0, meetings: 0 }));
+  const byKey = new Map(rows.map((v) => [v.key, v]));
+  extra.forEach((c) => {
+    const v = byKey.get(c.key);
+    const counts = { contacts: c.contacts, notes: c.notes, meetings: c.meetings };
+    if (v) Object.assign(v, counts);
+    else rows.push({ key: c.key, name: c.company, aliases: [], items: [], total: 0, open: 0, latest: '', updated: '', owners: [], ...counts });
+  });
+  return rows;
+}
+const recordCounts = (v) => [v.contacts && `名片 ${v.contacts}`, v.notes && `筆記 ${v.notes}`, v.meetings && `會談 ${v.meetings}`].filter(Boolean).join('・');
 
 async function renderClients() {
-  INBOX = (await call('GET', 'b2b_list')).inquiries;
-  const all = O.vendors(INBOX);
+  const [list, idx] = await Promise.all([call('GET', 'b2b_list'), call('GET', 'b2b_clients')]);
+  INBOX = list.inquiries;
+  const all = mergeClients(INBOX, idx.clients);
   const spam = INBOX.filter((q) => q.status === 'spam').length;
   $('view').innerHTML = `<div class="card">
-    <div class="row"><input type="text" id="vd-q" placeholder="搜尋公司名稱" aria-label="搜尋公司名稱" style="max-width:280px"><span class="muted small" id="vd-count" style="margin-left:auto"></span></div>
-    <p class="muted small" style="margin-top:6px">${scopeNote()}，一家公司一列（名稱寫法相近的併在一起，原本的寫法列在下面）。點公司看它的每一筆洽案。${spam ? `標為「不是真的洽詢」的 ${spam} 筆不列入。` : ''}</p>
-    <table style="margin-top:8px"><thead><tr><th>公司</th><th>洽案</th><th>最新狀態</th><th class="hide">最近更新</th><th class="hide">承辦</th></tr></thead><tbody id="vd-body"></tbody></table></div>`;
+    <div class="row"><input type="text" id="vd-q" placeholder="搜尋公司名稱" aria-label="搜尋公司名稱" style="max-width:280px">
+      <button type="button" class="btn outline small" id="cl-new-card">加名片</button><button type="button" class="btn outline small" id="cl-new-note">記筆記／會談</button>
+      <span class="muted small" id="vd-count" style="margin-left:auto"></span></div>
+    <p class="muted small" style="margin-top:6px">${scopeNote()}，一家公司一列（名稱寫法相近的併在一起）。點公司打開客戶頁：洽案、名片、筆記、會談紀錄、專屬問答頁和應對訓練都在那裡。${spam ? `標為「不是真的洽詢」的 ${spam} 筆不列入。` : ''}</p>
+    <div id="cl-form-top"></div>
+    <table style="margin-top:8px"><thead><tr><th>公司</th><th>洽案</th><th>最新狀態</th><th class="hide">名片與筆記</th><th class="hide">承辦</th></tr></thead><tbody id="vd-body"></tbody></table></div>
+    <div id="detail"></div>`;
   const draw = () => {
     const rows = O.searchVendors(all, $('vd-q').value);
     $('vd-count').textContent = `${rows.length} 家`;
     $('vd-body').innerHTML = rows.map((v, i) => `<tr class="click" data-i="${i}" tabindex="0"><td><b>${esc(v.name)}</b>${v.aliases.length ? `<br><span class="muted small">另有寫法：${v.aliases.map(esc).join('、')}</span>` : ''}</td>
-      <td>${v.total} 筆${v.open ? `<br><span class="muted small">還在處理 ${v.open}</span>` : ''}</td><td>${statusPill(v.latest)}</td><td class="hide">${esc(day(v.updated))}</td><td class="hide">${esc(v.owners.join('、') || '還沒分派')}</td></tr>`).join('')
+      <td>${v.total ? `${v.total} 筆` : '<span class="muted">—</span>'}${v.open ? `<br><span class="muted small">還在處理 ${v.open}</span>` : ''}</td><td>${v.latest ? statusPill(v.latest) : '<span class="muted small">只有名片或筆記</span>'}</td>
+      <td class="hide small">${esc(recordCounts(v) || '—')}</td><td class="hide">${esc(v.owners.join('、') || (v.total ? '還沒分派' : '—'))}</td></tr>`).join('')
       || '<tr><td colspan="5" class="muted">沒有符合的公司</td></tr>';
-    const toggle = (tr) => {
-      if (tr.nextElementSibling?.classList.contains('vd-sub')) { tr.nextElementSibling.remove(); return; }
-      const sub = document.createElement('tr');
-      sub.className = 'vd-sub';
-      sub.innerHTML = `<td colspan="5">${rows[+tr.dataset.i].items.map((q) => `<div class="row" style="padding:4px 0"><a href="#" data-q="${esc(q.id)}">${esc(q.need_brief || q.topic || q.id)}</a><span class="muted small">${esc(day(q.created_at))}・${esc(O.sourceText(q.source))}</span>${statusPill(q.status)}</div>`).join('')}</td>`;
-      sub.querySelectorAll('a[data-q]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); openFromList(a.dataset.q); }; });
-      tr.after(sub);
-    };
     $('vd-body').querySelectorAll('tr[data-i]').forEach((tr) => {
-      tr.onclick = () => toggle(tr);
-      tr.onkeydown = (e) => { if (e.key === 'Enter') toggle(tr); };
+      const open = () => openClient(rows[+tr.dataset.i].key);
+      tr.onclick = open;
+      tr.onkeydown = (e) => { if (e.key === 'Enter') open(); };
     });
   };
   $('vd-q').oninput = draw;
+  $('cl-new-card').onclick = () => recordForm($('cl-form-top'), null, 'card');
+  $('cl-new-note').onclick = () => recordForm($('cl-form-top'), null, 'note');
   draw();
+}
+
+function contactRow(c) {
+  return `<div class="rec"><b>${esc(c.name)}</b>${c.title ? '・' + esc(c.title) : ''}
+    ${c.email ? `<br><a href="mailto:${esc(c.email)}">${esc(c.email)}</a>` : ''}${c.phone ? `${c.email ? '・' : '<br>'}${phoneHref(c.phone) ? `<a href="${esc(phoneHref(c.phone))}">${esc(c.phone)}</a>` : esc(c.phone)}` : ''}
+    <div class="muted small">${esc(c.created_by_name)}・${esc(day(c.created_at))}${c.source === 'card' ? '・掃名片' : ''}${ME.admin ? ` <button type="button" class="link-btn" data-rm="${esc(c.id)}">拿掉</button>` : ''}</div></div>`;
+}
+function noteRow(n) {
+  const meet = n.kind === 'meeting';
+  const head = `${meet ? '<span class="pill">會談</span> ' : ''}${n.sensitive ? '<span class="pill new">機敏</span> ' : ''}<span class="muted small">${esc(meet ? n.meet_date : day(n.created_at))}・${esc(n.created_by_name)}</span>`;
+  if (n.hidden) return `<div class="rec">${head}<div class="muted small">這筆會談紀錄只有記錄的人和管理員看得到內容。</div></div>`;
+  return `<div class="rec">${head}
+    ${meet && n.attendees ? `<div class="small">與會：${esc(n.attendees)}</div>` : ''}
+    <div class="notes" style="margin-top:4px">${esc(n.body)}</div>
+    ${meet ? `<div class="muted small">錄音：${esc(n.recording_place || '—')}${n.recording_label ? '（' + esc(n.recording_label) + '）' : ''}</div>` : ''}
+    ${ME.admin ? `<button type="button" class="link-btn" data-rm="${esc(n.id)}">拿掉</button>` : ''}</div>`;
+}
+
+async function openClient(key) {
+  let c;
+  try { c = await call('GET', 'b2b_client', { key }); }
+  catch (e) { toast(e.message); return; }
+  const host = $('detail');
+  const meetings = c.notes.filter((n) => n.kind === 'meeting'), notes = c.notes.filter((n) => n.kind !== 'meeting');
+  host.innerHTML = `<div class="card" id="cl-card">
+    <div class="row"><h2 style="font-size:1.05rem;flex:1">${esc(c.company)}</h2>
+      ${c.pages.length ? '<button type="button" class="btn outline small" id="cl-page">客戶專屬問答頁</button><button type="button" class="btn small" id="cl-train">應對訓練</button>' : ''}</div>
+    ${c.pages.length ? '<p class="muted small">應對訓練：米亞扮演這家客戶跟你練對話，用的是這家的專屬問答頁內容。</p>'
+      : '<p class="muted small">還沒有客戶專屬問答頁：打開下面任一筆洽案就能一鍵建立，建好之後這裡會多出「應對訓練」。</p>'}
+    <div class="page-box" id="cl-pagebox" hidden></div>
+    <div class="row" style="margin-top:8px"><button type="button" class="btn outline small" id="cl-add-card">加名片</button>
+      <button type="button" class="btn outline small" id="cl-add-note">記筆記</button><button type="button" class="btn outline small" id="cl-add-meet">記會談紀錄</button></div>
+    <div id="cl-form"></div>
+    <h3 class="sec">洽案（${c.inquiries.length}）</h3>
+    ${c.inquiries.map((q) => `<div class="row" style="padding:4px 0"><a href="#" data-q="${esc(q.id)}">${esc(q.need_brief || q.topic || q.id)}</a><span class="muted small">${esc(day(q.created_at))}・${esc(O.sourceText(q.source))}</span>${statusPill(q.status)}</div>`).join('')
+      || '<p class="muted small">沒有你看得到的洽案。</p>'}
+    <h3 class="sec">名片（${c.contacts.length}）</h3>${c.contacts.map(contactRow).join('') || '<p class="muted small">還沒有名片。</p>'}
+    <h3 class="sec">會談紀錄（${meetings.length}）</h3>${meetings.map(noteRow).join('') || '<p class="muted small">還沒有會談紀錄。</p>'}
+    <h3 class="sec">筆記（${notes.length}）</h3>${notes.map(noteRow).join('') || '<p class="muted small">還沒有筆記。</p>'}
+  </div>`;
+  host.querySelectorAll('a[data-q]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); openFromList(a.dataset.q); }; });
+  host.querySelectorAll('[data-rm]').forEach((b) => { b.onclick = () => removeRecord(b.dataset.rm, key); });
+  $('cl-add-card').onclick = () => recordForm($('cl-form'), c, 'card');
+  $('cl-add-note').onclick = () => recordForm($('cl-form'), c, 'note');
+  $('cl-add-meet').onclick = () => recordForm($('cl-form'), c, 'meeting');
+  if ($('cl-page')) $('cl-page').onclick = () => showClientPage(c);
+  if ($('cl-train')) $('cl-train').onclick = () => openTraining(c);
+  $('cl-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// 專屬問答頁：只查既有的（不在這裡建），連結等於鑰匙，查一次記一次稽核（b2b_customer_page 本來就會記）
+async function customerPage(c) {
+  return call('POST', 'b2b_customer_page', { id: c.pages[0].inquiry_id });
+}
+async function showClientPage(c) {
+  const box = $('cl-pagebox');
+  box.hidden = false;
+  try { pageBoxRender(box, { id: c.pages[0].inquiry_id }, await customerPage(c)); }
+  catch (e) { box.textContent = '讀取專屬頁失敗：' + e.message; }
+}
+// 應對訓練：訓練頁要這場企業場的編輯碼才開得了；persona=client 請訓練頁預先選「企業客戶」
+async function openTraining(c) {
+  const win = window.open('about:blank', '_blank');
+  try {
+    const p = await customerPage(c);
+    if (!p.exists || !p.edit_url) throw new Error('找不到這家的專屬問答頁（可能被封存了），請打開洽案重新建立');
+    const code = new URL(p.edit_url, location.origin).searchParams.get('code') || '';
+    const url = `/training?id=${encodeURIComponent(c.pages[0].event_id)}&code=${encodeURIComponent(code)}&persona=client`;
+    if (win) win.location.href = url; else location.href = url;
+    toast('如果訓練頁沒有自動選好，請在「對方是誰」選「企業客戶」');
+  } catch (e) { win?.close(); toast(e.message); }
+}
+
+async function removeRecord(id, key) {
+  if (!confirm('確定要拿掉這筆嗎？（不會真的刪除，稽核紀錄留得住；拿掉之後大家都看不到）')) return;
+  try { await call('POST', 'b2b_record_remove', { id }); toast('已拿掉'); openClient(key); }
+  catch (e) { toast(e.message); }
+}
+
+// 名片照片先在手機上縮到 1600px（Vercel 單次上限 4.5MB），照片不會留存
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight));
+      const cv = document.createElement('canvas');
+      cv.width = Math.max(1, Math.round(img.naturalWidth * k)); cv.height = Math.max(1, Math.round(img.naturalHeight * k));
+      cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+      resolve(cv.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('這個檔案打不開，請選一張照片（JPG、PNG）')); };
+    img.src = url;
+  });
+}
+
+const todayTW = () => new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+function recordForm(host, c, kind) {
+  const inqSelect = c && c.inquiries.length
+    ? `<label class="f" for="rf-q">掛在哪一筆洽案（選填）</label><select id="rf-q"><option value="">不掛在特定洽案</option>${c.inquiries.map((q) => `<option value="${esc(q.id)}">${esc(q.need_brief || q.topic || q.id)}</option>`).join('')}</select>`
+    : '';
+  const companyField = c ? '' : '<label class="f" for="rf-company">公司或單位名稱</label><input type="text" id="rf-company" maxlength="60">';
+  const kindPick = c ? '' : `<div class="row"><label><input type="radio" name="rf-kind" value="note"${kind === 'note' ? ' checked' : ''}> 筆記</label><label><input type="radio" name="rf-kind" value="meeting"> 會談紀錄</label></div>`;
+  let inner;
+  if (kind === 'card') {
+    inner = `<h3 class="sec">加名片</h3>
+      <label class="f" for="rf-photo">拍名片（選填）：米亞先讀出草稿，你確認後才存；照片不會留存</label>
+      <input type="file" id="rf-photo" accept="image/*" capture="environment"><div class="muted small" id="rf-scan" aria-live="polite"></div>
+      ${companyField}
+      <div class="grid2"><div><label class="f" for="rf-name">姓名</label><input type="text" id="rf-name" maxlength="40"></div>
+        <div><label class="f" for="rf-title">職稱</label><input type="text" id="rf-title" maxlength="60"></div>
+        <div><label class="f" for="rf-email">Email</label><input type="email" id="rf-email"></div>
+        <div><label class="f" for="rf-phone">電話</label><input type="tel" id="rf-phone"></div></div>
+      ${inqSelect}
+      <label class="small" style="display:block;margin-top:8px"><input type="checkbox" id="rf-consent"> 對方提供名片或同意工研院與他聯絡</label>`;
+  } else {
+    inner = `<h3 class="sec">${c ? (kind === 'meeting' ? '記會談紀錄' : '記筆記') : '記筆記／會談紀錄'}</h3>${kindPick}${companyField}${inqSelect}
+      <div id="rf-meet"${kind === 'meeting' ? '' : ' hidden'}>
+        <p class="muted small">會談紀錄會標成<b>機敏</b>：內容只有你和管理員看得到。錄音檔請不要上傳到這裡，只記放在哪裡。</p>
+        <div class="grid2"><div><label class="f" for="rf-date">會談日期</label><input type="date" id="rf-date" value="${todayTW()}"></div>
+          <div><label class="f" for="rf-who">與會者</label><input type="text" id="rf-who" maxlength="300" placeholder="例：王經理、林協理、本院 2 位"></div>
+          <div><label class="f" for="rf-place">錄音存放位置</label><select id="rf-place"><option value="">請選</option>${RECORDING_PLACES.map((p) => `<option>${p}</option>`).join('')}</select></div>
+          <div><label class="f" for="rf-label">放在哪（短標籤，選填）</label><input type="text" id="rf-label" maxlength="30" placeholder="例：王業務的筆電；不要貼路徑或網址"></div></div>
+      </div>
+      <label class="f" for="rf-body" id="rf-body-l">${kind === 'meeting' ? '重點摘要' : '筆記內容'}</label><textarea id="rf-body" maxlength="4000"></textarea>`;
+  }
+  host.innerHTML = `<div class="next-box" style="margin-top:10px">${inner}
+    <div class="row" style="margin-top:10px"><button type="button" class="btn" id="rf-save">儲存</button><button type="button" class="btn outline" id="rf-cancel">取消</button><span class="muted small">新增會記在稽核紀錄</span></div></div>`;
+  const val = (id) => ($(id) ? $(id).value : '');
+  const where = () => ({ inquiry_id: val('rf-q'), company: c ? c.company : val('rf-company') });
+  const curKind = () => (c ? kind : (host.querySelector('input[name="rf-kind"]:checked')?.value || 'note'));
+  host.querySelectorAll('input[name="rf-kind"]').forEach((r) => { r.onchange = () => { $('rf-meet').hidden = curKind() !== 'meeting'; $('rf-body-l').textContent = curKind() === 'meeting' ? '重點摘要' : '筆記內容'; }; });
+  $('rf-cancel').onclick = () => { host.innerHTML = ''; };
+  let fromCard = false;
+  if ($('rf-photo')) $('rf-photo').onchange = async () => {
+    const file = $('rf-photo').files[0];
+    if (!file) return;
+    const msg = $('rf-scan');
+    msg.textContent = '米亞讀名片中…';
+    try {
+      const image = await shrinkImage(file);
+      const { card } = await call('POST', 'b2b_card_scan', { image });
+      [['rf-name', card.name], ['rf-title', card.title], ['rf-email', card.email], ['rf-phone', card.phone], ['rf-company', card.company]]
+        .forEach(([id, v]) => { if ($(id) && v) $(id).value = v; });
+      fromCard = true;
+      msg.textContent = c && card.company && card.company !== c.company ? `讀好了，請核對。名片上的公司是「${card.company}」，會存在這家客戶底下。` : '讀好了，請逐欄核對再儲存。';
+    } catch (e) { msg.textContent = e.message; }
+    $('rf-photo').value = '';
+  };
+  $('rf-save').onclick = async () => {
+    const btn = $('rf-save');
+    btn.disabled = true;
+    try {
+      const r = kind === 'card'
+        ? await call('POST', 'b2b_contact_save', { ...where(), name: val('rf-name'), title: val('rf-title'), email: val('rf-email'), phone: val('rf-phone'), consent_ok: $('rf-consent').checked, source: fromCard ? 'card' : 'manual' })
+        : await call('POST', 'b2b_note_save', { ...where(), kind: curKind(), body: val('rf-body'), meet_date: val('rf-date'), attendees: val('rf-who'), recording_place: val('rf-place'), recording_label: val('rf-label') });
+      toast('已儲存');
+      if (c) openClient(c.key);
+      else { await renderClients(); openClient(r.key); }
+    } catch (e) { toast(e.message); btn.disabled = false; }
+  };
 }
 
 /* ── 成員（管理員）─────────────────────────────────── */
@@ -675,7 +883,8 @@ async function renderSettings() {
 }
 
 /* ── 稽核紀錄（管理員）─────────────────────────────── */
-const ACTION_LABEL = { create: '同仁新增洽案', create_page: '建客戶專屬問答頁', view_page: '查看專屬頁連結', list_pages: '列出全部企業場', submit: '新洽詢', view: '查看', update: '修改', member_create: '新增成員', member_update: '修改成員', member_reset_link: '重發連結', line_bind: '綁定 LINE', settings: '改設定', sla_remind: '期限提醒', notify_skipped: '通知沒推（額度用完）' };
+const ACTION_LABEL = { create: '同仁新增洽案', create_page: '建客戶專屬問答頁', view_page: '查看專屬頁連結', list_pages: '列出全部企業場', submit: '新洽詢', view: '查看', update: '修改', member_create: '新增成員', member_update: '修改成員', member_reset_link: '重發連結', line_bind: '綁定 LINE', settings: '改設定', sla_remind: '期限提醒', notify_skipped: '通知沒推（額度用完）',
+  view_client: '查看客戶頁', contact_add: '加名片', note_add: '記筆記', meeting_add: '記會談紀錄', record_remove: '拿掉紀錄', card_scan: '讀名片' };
 async function renderAudit() {
   const [{ audit }, { members }] = await Promise.all([call('GET', 'b2b_audit'), call('GET', 'b2b_members')]);
   const nameOf = (id) => (id === 'public' ? '洽詢單' : id === 'system' ? '排程' : id === 'admin' ? '系統管理員' : (members.find((m) => m.id === id)?.name || id));
