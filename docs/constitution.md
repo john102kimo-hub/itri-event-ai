@@ -16,7 +16,7 @@
 
 | 條 | 條文 | 程式出口 | 測試 |
 |---|---|---|---|
-| 1 | 米亞（模型）寫的回答、建議與抽出的欄位，送到使用者面前或寫入資料之前經過台灣繁體轉換。邊界：詞表轉換（寧可漏轉、不可轉錯），漏網的字會記 log；AI 能見度掃描保存的是被測引擎的原文與判官觀察，不在此列。 | `lib/zh-tw.js` `toTraditionalTW()`／`createTraditionalStream()`；`api/chat.js`、`lib/line-runtime.js` `askAnthropic()`、`lib/assistant.js`、`api/training.js`、`lib/card-scan.js`、`lib/router.js`、`lib/staff.js`、`api/geo.js` | `test-constitution` 第 1 條、`test-redteam` 五、`test-zhtw`、`test-batch133` |
+| 1 | 米亞（模型）寫的回答、建議與抽出的欄位，送到使用者面前或寫入資料之前經過台灣繁體轉換。邊界：詞表轉換（寧可漏轉、不可轉錯），漏網的字會記 log；AI 能見度掃描保存的是被測引擎的原文與判官觀察，不在此列。 | `lib/zh-tw.js` `toTraditionalTW()`／`createTraditionalStream()`；`api/chat.js`、`lib/line-runtime.js` `askAnthropic()`、`lib/assistant.js`、`api/training.js`、`lib/card-scan.js`（企業名片沿用它的 `parseCardReply()`：`lib/b2b-clients.js`）、`lib/router.js`、`lib/staff.js`、`api/geo.js` | `test-constitution` 第 1 條、`test-redteam` 五、`test-zhtw`、`test-batch133` |
 | 2 | 未發布（草稿）與已下架的活動，記者與外部使用者問不到：網頁回 404、LINE 清單與跨場次資料都不含它。邊界：同仁驗過身分（職員模式、後台）看得到；剛下架的場次，網頁端快取約兩分鐘內才失效。 | `api/chat.js`；`lib/line-store.js` `isUsable()`；`lib/router.js` `buildCalendarCards()`；`lib/line-reporter.js` 跨場次篩選 | `test-constitution` 第 2 條、`test-redteam` 一、二 |
 | 3 | 有填媒體邀請函、日期欄填了活動日期的場次，活動日之前**對外問答**只用邀請函回答；新聞稿與照片不進模型。邊界：同仁的工具（後台助理、媒體訓練、同仁試問與模擬當天）看得到完整資料；沒填邀請函的場次發布前會先提醒（`lib/event-status.js`）。 | `lib/prompt.js` `resolveEventContent()` | `test-constitution` 第 3 條 |
 | 4 | 企業場不列在記者看得到的活動清單、公開網頁列表與搜尋引擎，也不帶進別場的答案。 | `lib/audience.js` `isBusinessEvent()`；`lib/router.js`、`api/events.js`、`api/event-page.js`、`lib/line-reporter.js`、`lib/line-group.js` `ownChipEventId()` | `test-constitution` 第 4 條、`test-redteam` 七、`test-batch118`、`test-batch221` 一 |

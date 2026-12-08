@@ -33,7 +33,7 @@ globalThis.fetch = async (url) => {
   throw new Error(`本機假資料環境不連外：${u.slice(0, 60)}`);
 };
 
-const { books, reset } = await import('../../test/fakes-sheets82.mjs');
+const { book, books, reset } = await import('../../test/fakes-sheets82.mjs');
 const B = await import('../../lib/b2b.js');
 const handler = (await import('../../api/events.js')).default;
 const { nowIso } = await import('../../lib/registration.js');
@@ -59,7 +59,18 @@ books.B2B.b2b_inquiries.push(
   q('QDEMO6', { created_at: iso(-3), updated_at: iso(-3), status: 'spam', company: 'test', name: 'x', email: 'x@example.com', phone: '', topic: '', need: '測試測試測試測試測試', source: 'web', owner: '', due_at: iso(-1), first_contact_at: '' })
 );
 const ev = (id, name, status, code, type) => [id, name, '#0F9E7A', '【技術介紹】虛構內容', status, '2026/12/1', '', '', '', '工研院', code, '', '', type, '示範所 王業務', '', '', ''];
-books.MAIN = { events: [['id'], ev('biz-demo', '虛構能源科技 技術洽談', 'draft', 'democode000000001', '技術媒合會'), ev('biz-optics', '範例光電 技術洽談', 'active', 'democode000000002', '技術媒合會')] };
+// 活動表在記者會那本（fakes 的預設 book），不是 books.MAIN
+book.events = [['id'], ev('biz-demo', '虛構能源科技 技術洽談', 'draft', 'democode000000001', '技術媒合會'), ev('biz-optics', '範例光電 技術洽談', 'active', 'democode000000002', '技術媒合會')];
+
+// 批次 226：客戶頁的名片、筆記、會談紀錄（全是虛構）
+const C = await import('../../lib/b2b-clients.js');
+const rec = (H, o) => H.map((h) => String(o[h] ?? ''));
+books.B2B.b2b_contacts = [C.CONTACT_HEADERS,
+  rec(C.CONTACT_HEADERS, { id: 'CDEMO1', created_at: iso(-5), updated_at: iso(-5), created_by: 'MBD01', status: 'active', inquiry_id: 'QDEMO1', company: '示範精密股份有限公司', topic: '半導體', name: '林小華', title: '研發處 經理', email: 'lin@example.com', phone: '0912-000-111', source: 'card', consent_note: '名片；同仁確認對方同意聯絡' })];
+books.B2B.b2b_notes = [C.NOTE_HEADERS,
+  rec(C.NOTE_HEADERS, { id: 'NDEMO1', created_at: iso(-4), updated_at: iso(-4), created_by: 'MBD01', status: 'active', inquiry_id: 'QDEMO1', company: '示範精密股份有限公司', topic: '半導體', kind: 'meeting', meet_date: iso(-4).slice(0, 10), attendees: '林經理、王業務', body: '客戶想在明年第二季試產，擔心散熱模組的導入時程；下次帶技轉規範過去。', recording_place: '個人電腦', recording_label: '王業務的筆電', sensitive: '1' }),
+  rec(C.NOTE_HEADERS, { id: 'NDEMO2', created_at: iso(-2), updated_at: iso(-2), created_by: 'MBD01', status: 'active', inquiry_id: '', company: '示範精密股份有限公司', topic: '', kind: 'note', body: '展場遇到對方採購，提到年底前要決定供應商。' }),
+  rec(C.NOTE_HEADERS, { id: 'NDEMO3', created_at: iso(-3), updated_at: iso(-3), created_by: 'MADM1', status: 'active', inquiry_id: 'QDEMO4', company: '虛構能源科技股份有限公司', topic: '電池與儲能', kind: 'meeting', meet_date: iso(-3).slice(0, 10), attendees: '周經理、陳管理', body: '對方已寄需求規格，下週回覆合作方式。', recording_place: '未保存', recording_label: '', sensitive: '1' })];
 
 const PORT = Number(process.env.PORT) || 5225;
 http.createServer(async (req, res) => {

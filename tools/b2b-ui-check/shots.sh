@@ -4,6 +4,7 @@
 #   OUT=輸出資料夾 PREFIX=檔名前綴 bash tools/b2b-ui-check/shots.sh inbox clients
 # 預設用「業務窗口」的個人連結；ADMIN=1 改用管理員（也是假資料裡的成員）。
 # 手機寬度：無頭 Chrome 視窗最窄約 500px，所以手機那張是把頁面放進 390px 寬的 iframe（serve.mjs 的 /__phone）。
+# 批次 226：新版 Chrome 的 iframe 會掉登入，手機那張改用 node tools/b2b-ui-check/phone-shot.mjs（DevTools 協定設 390px）。
 set -uo pipefail
 CHROME="${CHROME:-/c/Program Files/Google/Chrome/Application/chrome.exe}"
 OUT="${OUT:-shots}"; PREFIX="${PREFIX:-b2b}"; PORT="${PORT:-5225}"

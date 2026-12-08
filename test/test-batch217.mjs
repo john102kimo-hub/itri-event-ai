@@ -120,7 +120,8 @@ console.log('\n── 四、畫面 ──');
   check('★ 洽案管理是第一個與預設分頁，客戶名單第二', /TABS = \[\['inbox', '洽案管理'\], \['clients', '客戶名單'\]/.test(html) && /await go\(START_TAB \|\| 'inbox'\);/.test(html));
   check('　 逾期可以篩選', html.includes('<option value="overdue">已過期限</option>') && html.includes("FILTER === 'overdue' ? q.overdue"));
   const block = html.slice(html.indexOf('/* ── 客戶名單'), html.indexOf('/* ── 成員（管理員）'));
-  check('★ 客戶名單只呼叫 b2b_list', block.length > 500 && [...block.matchAll(/call\('(?:GET|POST)', '(\w+)'/g)].every((m) => m[1] === 'b2b_list'));
+  // 批次 226：客戶名單長成一家一頁，其他動作的限制由 test-batch226 把關；清單本身仍只讀摘要
+  check('★ 客戶名單清單只讀摘要：b2b_list ＋ b2b_clients', block.length > 500 && /Promise\.all\(\[call\('GET', 'b2b_list'\), call\('GET', 'b2b_clients'\)\]\)/.test(block));
   check('　 單筆只在人點了之後才開（openFromList 只掛在點擊事件）', !/for \(|forEach\(\(q\) => openInquiry/.test(block));
 }
 
