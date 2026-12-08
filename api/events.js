@@ -18,6 +18,8 @@
 // GET  ?action=org_kb                             → 機構資料原文＋字數／過期條目統計（後台編輯用，批次 198）
 // POST {action:'org_kb_save',content}             → 整份覆蓋儲存（上限 6,000 字）
 // GET  ?action=answer_prefs                       → 同仁在 LINE 交代的回答偏好（只讀、只回生效中的語氣偏好，批次 223）
+// GET  ?action=answer_rules                       → 可編輯的通則規範（共通／媒體／業務／廠商民眾，批次 229）
+// POST {action:'answer_rules_save',ta,content}    → 整份覆蓋某一個對象（上限 1,500 字）
 // ── 同仁專屬連結（批次 209，不需管理員密碼，改驗環境變數 STAFF_LINK_KEY；見 lib/staff-link.js）──
 // GET  ?action=staff_list              → 活動清單＋各場編輯連結（header X-Staff-Key）
 // POST {action:'staff_create',name,event_date?,venue?} → 新增一場未發布草稿
@@ -30,6 +32,7 @@ import { generateId, generateEditCode } from '../lib/ids.js';
 import { del } from '@vercel/blob';
 import { CONTACTS_DIR_RANGE, ensureContactsDirectorySheet } from '../lib/contacts-directory.js';
 import { readOrgKbForAdmin, saveOrgKb, orgKbStats } from '../lib/org-kb.js';
+import { readRulesForAdmin, saveRules, RULES_MAX_LEN } from '../lib/answer-rules.js';
 import { resolveEventContent, isPreEventMode, simulateEventDay } from '../lib/prompt.js';
 import { lineBindUrl, lineAddFriendUrl, lineBasicId } from '../lib/line-link.js';
 import { handleRegistrationRequest } from '../lib/registration-api.js';
@@ -206,6 +209,17 @@ export default async function handler(req, res) {
     // 因為那支在分頁不存在時會順手建分頁；這裡分頁不在就當作還沒有人交代過。
     // 篩法跟 formatStyleRules() 一樣（生效中＋語氣），畫面上看到的就是每次模型呼叫實際收到的那幾條；
     // 等確認（pending）、已忘記（off）的不回。也不回「誰交代的」：那欄是 LINE 名稱，後台這頁用不到。
+    // 可編輯的通則規範（批次 229）：管理員限定。分頁不在就回四份空的，不在讀的時候建分頁。
+    if (action === 'answer_rules') {
+      if (!requireAdmin(req, res, password)) return;
+      try {
+        const r = await readRulesForAdmin();
+        return res.status(200).json({ ...r, max_len: RULES_MAX_LEN });
+      } catch (err) {
+        return res.status(500).json({ error: err.message });
+      }
+    }
+
     if (action === 'answer_prefs') {
       if (!requireAdmin(req, res, password)) return;
       let rows = [];
@@ -453,6 +467,11 @@ export default async function handler(req, res) {
       // 全域技術窗口分工：整份文字直接覆蓋儲存，跟 events!P 那組窗口分工同一套
       // 「textarea 整段貼上存檔」邏輯，不做逐行 CRUD——同仁常常是整批調整（換人、
       // 加新單位），一次貼過去比一格一格改方便，也不用另外做欄位對應的表單 UI。
+      if (action === 'answer_rules_save') {
+        if (!requireAdmin(req, res)) return;
+        const r = await saveRules(String(body.ta || ''), body.content);
+        return r.error ? res.status(400).json({ error: r.error }) : res.status(200).json(r);
+      }
       if (action === 'org_kb_save') {
         if (!requireAdmin(req, res)) return;
         const r = await saveOrgKb(body.content);

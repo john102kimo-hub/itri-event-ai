@@ -193,7 +193,7 @@ const plainSys = out.find((s) => s.kind === 'answer')?.sys || '';
 check('★ 沒填機構資料：綁定中的 system prompt 沒有機構那一塊，而且就是「有填版本」把機構那一塊拿掉的樣子（逐 byte）',
   !plainSys.includes('機構一般資料') && stripOrg(withOrgSys) === plainSys && withOrgSys.length > plainSys.length);
 
-// ── 2-7 企業場與敏感場次不帶 ──
+// ── 2-7 敏感場次不帶（企業場自批次 229 起帶） ──
 reset();
 state.orgKb = ORG;
 state.events.push(ev('biz1', '客戶專屬技術說明會', '【技術介紹】\n低碳技術', '企業說明會', '業務窗口 02-1111111'));
@@ -203,7 +203,8 @@ state.answerText = '好的。';
 state.bindings.set('U7', { event_id: 'biz1', media_name: '客戶', note: '', bound_at: Date.now() }); // 企業場不在記者的活動清單裡，靠 #代碼 綁定（這裡直接綁好）
 state.routeForce = () => ({ intent: 'other', event_ids: [], confidence: 'low' });
 out = await dm('U7', '客戶專屬技術說明會的採訪怎麼申請');
-check('★ 企業場：prompt 裡沒有機構資料（給客戶看的內容有自己的規則）', out.some((s) => s.kind === 'answer') && !(out.find((s) => s.kind === 'answer')?.sys || '').includes('機構一般資料'));
+// 批次 229（朱朱 12/08）：企業場也帶機構資料——客戶問「工研院在哪」也答得出來；金額出口檢查只認該場知識庫，照舊
+check('★ 企業場：prompt 也帶機構資料（批次 229 改）', out.some((s) => s.kind === 'answer') && (out.find((s) => s.kind === 'answer')?.sys || '').includes('機構一般資料'));
 state.routeForce = () => ({ intent: 'qa', event_ids: ['stmt1'], confidence: 'high' });
 out = await dm('U8', '關於研究員甲資格案的敏感新聞回應說明：採訪怎麼申請');
 const stmtSys = out.find((s) => s.kind === 'answer')?.sys || '';

@@ -51,8 +51,8 @@
     },
   ];
   const FOOTER = [
-    { id: 'constitution', label: 'AI 憲法', href: '/admin#constitution', view: 'constitution', roles: ['admin'] },
-    { id: 'constitution-public', label: 'AI 憲法', href: '/rules', roles: ['sales'] },
+    { id: 'constitution', label: '米亞通用憲法與法律', href: '/admin#constitution', view: 'constitution', roles: ['admin'] },
+    { id: 'constitution-public', label: '米亞通用憲法與法律', href: '/rules', roles: ['sales'] },
   ];
   const ROLES = ['admin', 'sales'];
   /** 後台首頁認得的畫面（網址 #後面只接受這些，其他一律回活動管理） */

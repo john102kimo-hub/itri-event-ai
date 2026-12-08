@@ -798,6 +798,13 @@ const INTERLOCUTORS = [
 const NO_QUOTE_RULE = '提醒：現場不報價、不承諾。';
 let interlocutor = 'media';
 const counterpartTexts = () => (INTERLOCUTORS.find((x) => x.id === interlocutor) || INTERLOCUTORS[0]).texts;
+// 頁首、分頁標題、彙整活動名稱裡的「媒體訓練」依對象換字（朱朱 12/08：側欄點「客戶應對訓練」進來，頁首還寫媒體訓練）。
+// 只換結尾那幾種固定寫法，活動名稱本身含「媒體訓練」也不會被改到。
+const TRAIN_NAMES = { media: '媒體訓練', client: '客戶應對訓練', reviewer: '審查答詢訓練' };
+const trainName = () => TRAIN_NAMES[interlocutor] || '媒體訓練';
+function relabelTraining(s) {
+  return String(s || '').replace(/(彙整)?(媒體訓練|客戶應對訓練|審查答詢訓練|主管訓練)(模式| — 全部活動)?$/, (m, a, b, c) => (a || '') + trainName() + (c || ''));
+}
 
 /** 依這一場的對象換畫面文字與固定提醒。開始、單題重練、接著練、再練一場都會經過這裡。 */
 function applyInterlocutor() {
@@ -814,7 +821,9 @@ function applyInterlocutor() {
   if (note) note.hidden = !t;
   set('who-title', t ? '您的職務' : '今天受訪的是誰');
   const h = document.getElementById('event-title');
-  if (h) h.textContent = h.textContent.replace(t ? /— 媒體訓練$/ : /— 主管訓練$/, t ? '— 主管訓練' : '— 媒體訓練');
+  if (h) h.textContent = relabelTraining(h.textContent);
+  document.title = relabelTraining(document.title);
+  if (/^工研院彙整/.test(eventName || '')) eventName = relabelTraining(eventName);
   if (t) { const b = document.getElementById('outlet-banner'); if (b) b.style.display = 'none'; }
 }
 
@@ -1235,7 +1244,7 @@ async function init() {
   if (!TRAINING_CODE && !TRAINING_PWD) {
     document.getElementById('loading').style.display = 'none';
     document.getElementById('info-card').innerHTML =
-      '<i class="ti ti-lock"></i><span>這個功能只給內部同仁使用。請先從後台登入，再從活動卡片點「媒體訓練」進入本頁。</span>';
+      '<i class="ti ti-lock"></i><span>這個功能只給內部同仁使用。請先從後台登入，再從後台的導覽或活動卡片進入本頁。</span>';
     document.getElementById('progress-bar').style.display = 'none';
     document.getElementById('start-area').style.display = 'none';
     return;
@@ -1249,6 +1258,7 @@ async function init() {
       document.getElementById('event-title').textContent = '媒體訓練模式';
       document.getElementById('loading').style.display = 'none';
       showEventSelector(events);
+      if (interlocutor !== 'media') applyInterlocutor(); // 網址預選了客戶／委員：選活動前的頁首也要換字
       return;
     }
 
@@ -1257,6 +1267,7 @@ async function init() {
       document.getElementById('event-title').textContent = '彙整媒體訓練 — 全部活動';
       document.getElementById('event-subtitle').textContent = 'AI 記者實戰演練（綜合所有活動）';
       document.title = '彙整媒體訓練';
+      if (interlocutor !== 'media') applyInterlocutor();
     } else {
       const event = events.find(e => e.id === eventId) || await loadOneEvent(eventId);
       if (event) {

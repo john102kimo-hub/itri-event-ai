@@ -147,6 +147,9 @@
     input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), select, textarea { font-size: 16px !important; }
   }
 </style>
+<script>/* 從後台同分頁帶著登入進來時，先不秀密碼畫面（朱朱 12/08：每次會閃一頁沒用的密碼頁）。驗證沒過才露出來；8 秒保險。 */
+(function(){try{if(sessionStorage.getItem('itri_pwd')){var de=document.documentElement;de.classList.add('auto-login');setTimeout(function(){de.classList.remove('auto-login');},8000);}}catch(e){}})();</script>
+<style>html.auto-login #gate{display:none}</style>
 </head>
 <body>
 
@@ -1076,6 +1079,7 @@ async function downloadOutlookCsv(){
   if(r.error){
     S.role='staff'; S.pwd='';
     if(!r.offline){ try { sessionStorage.removeItem('itri_pwd'); } catch(e) {} } // 密碼已經不對才清，斷線不清
+    document.documentElement.classList.remove('auto-login');
     return;
   }
   enterApp(r);
