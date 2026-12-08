@@ -28,6 +28,8 @@
   #gate-err { color: var(--danger); font-size: .82rem; margin-top: 8px; min-height: 18px; }
 
   .top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  /* 有共用側欄（管理員）時，「回後台」就在側欄裡，頁首的按鈕收掉；同仁金鑰沒有側欄，照舊留著 */
+  body.mia-has-nav .top .back-admin { display: none; }
   .top h1 { font-size: 1.3rem; margin-right: auto; }
   .top h1 a { color: inherit; text-decoration: none; }
   .btn { border: none; border-radius: 10px; padding: 9px 15px; font: inherit; font-size: .88rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; background: var(--primary); color: #fff; text-decoration: none; }
@@ -205,7 +207,7 @@
 <div class="wrap" id="page" style="display:none">
   <div class="top">
     <h1><a href="#/">📝 活動報名</a></h1>
-    <a class="btn outline" href="/">← 回後台</a>
+    <a class="btn outline back-admin" href="/">← 回後台</a>
   </div>
 
   <!-- ① 所有活動 -->
@@ -424,7 +426,13 @@ async function unlock() {
   try { await loadList(); sessionStorage.setItem('itri_pwd', PWD); enter(); }
   catch (e) { $('gate-err').textContent = e.status === 401 ? '密碼錯誤' : e.message; }
 }
-function enter() { $('gate').style.display = 'none'; $('page').style.display = 'block'; route(); }
+function enter() {
+  $('gate').style.display = 'none'; $('page').style.display = 'block';
+  // 共用側欄（批次 223 的 /admin-nav.js）：只有管理員密碼驗過才畫。同仁金鑰登入的人進不了側欄上的其他後台頁，
+  // admin-nav.js 也沒有同仁的角色，所以不畫（頁首照舊留「回後台」）。
+  if (PWD && window.MiaNav && !MiaNav.state) MiaNav.render({ role: 'admin', page: 'registrations' });
+  route();
+}
 function relock() { if (STAFF && !PWD) { document.body.innerHTML = '<p style="padding:60px 20px;text-align:center">同仁金鑰已失效或不正確，請回 <a href="/staff">同仁專區</a> 重新輸入。</p>'; localStorage.removeItem('itri_staff_key'); return; } sessionStorage.removeItem('itri_pwd'); $('gate').style.display = 'flex'; $('page').style.display = 'none'; $('gate-err').textContent = '登入已失效，請重新輸入密碼'; }
 
 function parseHash() {
@@ -1228,6 +1236,7 @@ function dlQr(id, name) {
   if (p) { PWD = p; loadList().then(enter).catch(() => { sessionStorage.removeItem('itri_pwd'); }); }
 })();
 </script>
+<script src="/admin-nav.js"></script>
 <script src="/mia-assistant.js" defer></script>
 </body>
 </html>
