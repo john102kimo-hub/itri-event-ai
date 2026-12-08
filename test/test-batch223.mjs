@@ -53,7 +53,7 @@ console.log('\n── 三、媒體訓練 persona 參數 ──');
 const tr = read('public/training.html');
 check('★ 讀 ?persona=、白名單比對 INTERLOCUTORS、不認得就維持記者', /const personaParam = params\.get\('persona'\);\n  if \(personaParam && personaParam !== 'media' && INTERLOCUTORS\.some\(\(x\) => x\.id === personaParam\)\) interlocutor = personaParam;/.test(tr));
 check('　 預選在畫對象按鈕之前（按鈕顯示選中的是預選那個）', tr.indexOf("const personaParam = params.get('persona')") < tr.indexOf('renderInterlocutorPicker(); // 沒帶 persona'));
-check('　 選活動後網址保留 persona', /'\/training\?id=' \+ encodeURIComponent\(id\) \+ \(interlocutor !== 'media' \? '&persona=' \+ encodeURIComponent\(interlocutor\) : ''\)/.test(tr));
+check('　 選活動後網址保留 code 與 persona', /'\/training\?id=' \+ encodeURIComponent\(id\) \+ \(TRAINING_CODE \? '&code=' \+ encodeURIComponent\(TRAINING_CODE\) : ''\) \+ \(interlocutor !== 'media' \? '&persona=' \+ encodeURIComponent\(interlocutor\) : ''\)/.test(tr));
 check('　 活動標題載入後依預選對象換成「主管訓練」', (tr.match(/if \(interlocutor !== 'media'\) applyInterlocutor\(\);/g) || []).length >= 3);
 check('　 接著練（暫存還原）仍以暫存記的對象為準（批次 219 那行沒動）', /interlocutor = INTERLOCUTORS\.some\(\(x\) => x\.id === s\.interlocutor\) \? s\.interlocutor : 'media';/.test(tr));
 

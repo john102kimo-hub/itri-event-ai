@@ -72,7 +72,7 @@ const buttons = (root) => flat(root).filter((e) => e.tag === 'button');
   const src = [constLine(TRAIN, /const WEEKDAYS = \[[^\]]*\];/), ...MIRROR.map((n) => fnSource(TRAIN, n)), fnSource(TRAIN, 'eventMeta'), 'const PAST_SHOWN = 3;',
     fnSource(TRAIN, 'showEventSelector'), fnSource(TRAIN, 'createSelectorBtn'), fnSource(TRAIN, 'selectEvent')].join('\n');
   const api = new Function('document', 'history', 'renderLastSession', 'offerResume', 'loadServerHistory',
-    `let eventName = '工研院活動'; let eventId = null; let serverHistFor = ''; let interlocutor = 'media'; const applyInterlocutor = () => {};\n${src}\nreturn { showEventSelector, selectEvent, eventMeta, get eventName() { return eventName; }, get eventId() { return eventId; } };`)(
+    `let eventName = '工研院活動'; let eventId = null; let serverHistFor = ''; let interlocutor = 'media'; const applyInterlocutor = () => {}; const TRAINING_CODE = '';\n${src}\nreturn { showEventSelector, selectEvent, eventMeta, get eventName() { return eventName; }, get eventId() { return eventId; } };`)(
     document, { replaceState(a, b, u) { state.url = u; } }, () => { state.last++; }, () => { state.offered++; }, () => {});
 
   const TODAY = new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });

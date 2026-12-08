@@ -1433,7 +1433,8 @@ function selectEvent(id) {
   serverHistFor = '';
   // 更新 URL（不重新整理）
   // persona 跟著留在網址上：重新整理或把連結轉給別人，對象不會變回記者（批次 223）
-  history.replaceState(null, '', '/training?id=' + encodeURIComponent(id) + (interlocutor !== 'media' ? '&persona=' + encodeURIComponent(interlocutor) : ''));
+  // code（同仁編輯碼進來的）也要留著：不然重新整理就沒權限（批次 223 審查抓到，原本就會掉）
+  history.replaceState(null, '', '/training?id=' + encodeURIComponent(id) + (TRAINING_CODE ? '&code=' + encodeURIComponent(TRAINING_CODE) : '') + (interlocutor !== 'media' ? '&persona=' + encodeURIComponent(interlocutor) : ''));
   // 移除選擇器，顯示進度條＋開始。
   // ⚠️ 用 id 找，不要用「info-card 的下一個兄弟」——那一格在批次 72 之後是媒體橫幅，
   // 找錯人會把橫幅整個刪掉。
