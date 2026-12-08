@@ -26,13 +26,13 @@ for (const d of ['lib', 'api']) {
   walk(d);
 }
 
-/** 找出程式裡出現的所有分頁名稱：範圍字串、ensureSheets 字面、*_TAB 常數、*SHEET(S)／*HEADERS／*SPEC 物件的鍵 */
+/** 找出程式裡出現的所有分頁名稱：範圍字串、ensureSheets 字面、*_TAB 常數、*SHEET(S)／*HEADERS／*SPEC／*TABS 物件的鍵 */
 function sheetNamesIn(src) {
   const out = new Set();
   for (const m of src.matchAll(/[`'"]([a-z][a-z0-9_]*)!\$?[A-Z]/g)) out.add(m[1]);
   for (const m of src.matchAll(/ensureSheets\(\{\s*([a-z][a-z0-9_]*)\s*:/g)) out.add(m[1]);
   for (const m of src.matchAll(/_TAB\s*=\s*['"]([a-z][a-z0-9_]*)['"]/g)) out.add(m[1]);
-  for (const m of src.matchAll(/const\s+[A-Z0-9_]*(?:SHEETS?|HEADERS|SPEC)\s*=\s*\{/g)) {
+  for (const m of src.matchAll(/const\s+[A-Z0-9_]*(?:SHEETS?|HEADERS|SPEC|TABS)\s*=\s*\{/g)) {
     let i = m.index + m[0].length, depth = 1;
     const start = i;
     while (i < src.length && depth > 0) { if (src[i] === '{') depth++; else if (src[i] === '}') depth--; i++; }
@@ -61,7 +61,7 @@ check('每一列的等級都是四級之一、書是 press 或 b2b、有寫理�
   Object.values(SHEET_CLASS).every((c) => LEVELS.includes(c.level) && ['press', 'b2b'].includes(c.book) && c.why));
 check('b2b_ 開頭的分頁都在企業洽案那本（憲法第 13 條）', Object.entries(SHEET_CLASS).every(([n, c]) => !n.startsWith('b2b_') || c.book === 'b2b'));
 check('機敏只允許放地端；公開、內部、個資允許雲端', ALLOWED_STORAGE.機敏.join() === '地端' && ['公開', '內部', '個資'].every((l) => ALLOWED_STORAGE[l].includes('雲端')));
-check('名片、洽詢單、會談紀錄的等級（個資／機敏／機敏）', classOf('b2b_contacts') === '個資' && classOf('b2b_inquiries') === '機敏' && classOf('b2b_meetings') === '機敏');
+check('名片、洽詢單、筆記與會談紀錄的等級（個資／機敏／機敏）', classOf('b2b_contacts') === '個資' && classOf('b2b_inquiries') === '機敏' && classOf('b2b_notes') === '機敏');
 check('classOf 吃範圍字串（qa_log!A2:J → 個資）', classOf('qa_log!A2:J') === '個資');
 check('認不得的分頁或等級一律當機敏（打錯字不會被當成公開）', classOf('no_such_tab') === '機敏' && classOf('機密') === '機敏' && classOf('') === '機敏' && classOf(undefined) === '機敏');
 check('atLeast：機敏 ≥ 個資、公開 < 內部、認不得的當最高', atLeast('機敏', '個資') && !atLeast('公開', '內部') && atLeast('亂寫', '機敏'));
