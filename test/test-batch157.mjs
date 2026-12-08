@@ -59,7 +59,7 @@ console.log('\n── 一、左欄 ──');
 {
   const labels = navItems.map((it) => it.label);
   check('★ 批次 157 的七個入口都還在（批次 223 依對象重分組，不能弄丟）', ['活動管理', '活動報名', '彙整媒體訓練', '記者與邀訪', '問答與成效', 'AI 能見度', '企業洽案管理'].every((t) => labels.includes(t)), labels.join('|'));
-  check('　 分三組：媒體／業務／廠商與一般民眾，AI 憲法固定在底部', Nav.groupsFor('admin').map((g) => g.label).join('|') === '媒體|業務|廠商／一般民眾' && Nav.footerFor('admin').map((it) => it.label).join() === 'AI 憲法');
+  check('　 分三組：媒體／業務／廠商與一般民眾，AI 憲法固定在底部', Nav.groupsFor('admin').map((g) => g.label).join('|') === '媒體|業務|廠商／一般民眾' && Nav.footerFor('admin').map((it) => it.label).join() === '米亞通用憲法與法律');
   check('★ 左欄不再有獨立的「成效報告」「記者名單健檢」「邀訪窗口分工」「業發處」', !labels.some((t) => /成效報告|記者名單健檢|邀訪窗口分工|業發處/.test(t)), labels.join('|'));
   check('　 企業洽案管理在業務組、連到 /b2b、同分頁開', Nav.groupsFor('admin').find((g) => g.id === 'business').items[0].label === '企業洽案管理' && !/target=/.test(read('public/admin-nav.js')));
   const ana = idx.slice(idx.indexOf('<div id="view-analytics"'), idx.indexOf('<div id="analytics-tabs"'));
@@ -127,7 +127,7 @@ console.log('\n── 三、b2b_pages：全部企業場（只有管理員）─�
 
 console.log('\n── 四、畫面與結構 ──');
 {
-  check('/b2b：標題、頁首都叫「企業洽案管理」，管理員多一個「客戶專屬問答」分頁（批次 225 前叫客戶專屬頁）', /<title>企業洽案管理<\/title>/.test(b2bHtml) && /<h1>企業洽案管理<\/h1>/.test(b2bHtml) && /ME\.admin \? \[\['pages', '客戶專屬問答'\]/.test(b2bHtml) && /call\('GET', 'b2b_pages'\)/.test(b2bHtml));
+  check('/b2b：標題、頁首都叫「企業洽案管理」，管理員多一個「客戶專屬問答」分頁（批次 225 前叫客戶專屬頁）', /<title>企業洽案管理<\/title>/.test(b2bHtml) && /<h1 id="page-title">企業洽案管理<\/h1>/.test(b2bHtml) && /ME\.admin \? \[\['pages', '客戶專屬問答'\]/.test(b2bHtml) && /call\('GET', 'b2b_pages'\)/.test(b2bHtml));
   check('　 「客戶專屬頁」分頁的編輯、開啟頁面開新分頁（編輯碼就是憑證，不靠後台登入）', /href="\$\{esc\(p\.edit_url\)\}" target="_blank"/.test(b2bHtml) && /href="\$\{esc\(p\.page_url\)\}" target="_blank"/.test(b2bHtml));
   const visible = ['public/index.html', 'public/b2b.html', 'public/edit.html', 'public/registrations.html', 'lib/b2b-api.js', 'lib/b2b-line.js'].map((f) => [f, read(f).replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => /業發處/.test(l) && !/^\s*(\/\/|\/\*|\*|<!--)/.test(l) && !/(\/\/|<!--).*業發處/.test(l))]).filter(([, ls]) => ls.length);
   check('★ 使用者看得到的文字不再叫「業發處」（註解與紀錄不算）', visible.length === 0, JSON.stringify(visible).slice(0, 400));

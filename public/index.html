@@ -597,7 +597,7 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
   <div id="ver-backdrop" onclick="closeChangelog()"></div>
   <aside id="ver-drawer" role="dialog" aria-modal="false" aria-labelledby="ver-title" tabindex="-1">
     <div class="ver-head">
-      <h2 id="ver-title">更新內容</h2>
+      <h2 id="ver-title">更新日誌</h2>
       <button type="button" class="ver-close" onclick="closeChangelog()" aria-label="關閉"><i class="ti ti-x"></i></button>
     </div>
     <div class="ver-list" id="ver-list"></div>
@@ -605,8 +605,7 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
   <!-- 側邊欄 -->
   <div id="sidebar">
     <div class="sidebar-logo">
-      <h2>工研院活動<br>AI 溝通平台</h2>
-      <span>ITRI Event AI</span><br>
+      <h2>工研院活動 AI 溝通平台</h2>
       <button type="button" class="ver-btn" id="ver-btn" onclick="openChangelog()" aria-haspopup="dialog" hidden>
         <span id="ver-label"></span><span class="ver-dot" aria-hidden="true"></span>
       </button>
@@ -1196,9 +1195,9 @@ async function loadChangelog() {
 }
 function renderVersionBadge() {
   const btn = document.getElementById('ver-btn');
-  document.getElementById('ver-label').textContent = `Mia ${changelog.latest}`;
+  document.getElementById('ver-label').textContent = `Mia ${changelog.latest}・更新日誌`;
   btn.hidden = false;
-  btn.setAttribute('aria-label', `Mia ${changelog.latest} 更新內容${changelog.hasNew ? '（有新版本）' : ''}`);
+  btn.setAttribute('aria-label', `Mia ${changelog.latest} 更新日誌${changelog.hasNew ? '（有新版本）' : ''}`);
   btn.classList.toggle('has-new', changelog.hasNew);
   document.getElementById('nav-more-btn').classList.toggle('has-new', changelog.hasNew);
 }
@@ -1291,14 +1290,26 @@ function loadRulesView(name) {
   const ta = name === 'constitution' ? '' : name.slice('rules-'.length);
   const body = document.getElementById('rules-body');
   const label = { media: '媒體', business: '業務', public: '廠商／一般民眾' }[ta] || '';
-  document.getElementById('rules-title').textContent = ta ? '通則規範' : 'AI 憲法';
+  document.getElementById('rules-title').textContent = ta ? '通則規範' : '米亞通用憲法與法律';
   document.getElementById('rules-crumb').textContent = label;
   body.textContent = '載入中…';
   if (!window.MiaRules) { body.textContent = '讀不到規則資料，請重新整理再試一次。'; return; }
   // 回答偏好讀不到不擋整頁（傳 null，那一節自己說讀不到）
   const prefs = ta ? authedFetch('/api/events?action=answer_prefs').then((r) => r.ok ? r.json() : null).then((d) => (d && Array.isArray(d.prefs) ? d.prefs : null)).catch(() => null) : Promise.resolve(undefined);
-  Promise.all([MiaRules.load(), prefs]).then(([data, list]) => {
-    if (ta) MiaRules.renderTa(body, data, ta, list); else MiaRules.renderConstitution(body, data);
+  // 批次 229：可編輯的通則（共通＝憲法那頁；其餘＝各對象那頁）。讀不到就退回唯讀，不擋整頁。
+  const rules = authedFetch('/api/events?action=answer_rules').then((r) => r.ok ? r.json() : null).catch(() => null);
+  Promise.all([MiaRules.load(), prefs, rules]).then(([data, list, rr]) => {
+    const key = ta || 'common';
+    const edit = rr && rr.rules ? {
+      text: rr.rules[key] || '', updated: (rr.updated || {})[key] || '', maxLen: rr.max_len || 1500, orgHref: '#contacts',
+      onSave: async (text) => {
+        const res = await authedFetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'answer_rules_save', ta: key, content: text }) });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) throw new Error(d.error || '儲存失敗');
+        return d;
+      },
+    } : null;
+    if (ta) MiaRules.renderTa(body, data, ta, list, edit); else MiaRules.renderConstitution(body, data, edit);
   }).catch(() => { body.textContent = '讀不到規則資料，請重新整理再試一次。'; });
 }
 
@@ -1739,7 +1750,7 @@ function openNavMore(btn) {
   items.push({ sep: true });
   if (nav) nav.footerFor('admin').forEach((it) => items.push({ label: it.label, run: () => goView(it.view) }));
   items.push({ label: '成效報告', run: () => { location.href = '/report'; } });
-  if (changelog.latest) items.push({ label: `更新內容（Mia ${changelog.latest}）${changelog.hasNew ? '・有新版本' : ''}`, run: () => openChangelog() });
+  if (changelog.latest) items.push({ label: `更新日誌（Mia ${changelog.latest}）${changelog.hasNew ? '・有新版本' : ''}`, run: () => openChangelog() });
   items.push({ sep: true });
   items.push({ label: '登出', run: () => logout() });
   showMore(items, btn.getBoundingClientRect());

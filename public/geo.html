@@ -350,6 +350,9 @@
     input:not([type=checkbox]):not([type=radio]):not([type=color]):not([type=file]), select, textarea { font-size: 16px !important; }
   }
 </style>
+<script>/* 從後台同分頁帶著登入進來時，先不秀密碼畫面（朱朱 12/08：每次會閃一頁沒用的密碼頁）。驗證沒過才露出來；8 秒保險。 */
+(function(){try{if(sessionStorage.getItem('itri_pwd')){var de=document.documentElement;de.classList.add('auto-login');setTimeout(function(){de.classList.remove('auto-login');},8000);}}catch(e){}})();</script>
+<style>html.auto-login #gate{display:none}</style>
 </head>
 <body>
 
@@ -714,7 +717,7 @@ async function unlock(){
   if(!pwd) return;
   const err = document.getElementById('gate-err'); err.textContent = '驗證中…';
   const res = await fetch('/api/geo?action=status', { headers: { 'X-Admin-Password': pwd } });
-  if(!res.ok){ err.textContent = '密碼錯誤'; return; }
+  if(!res.ok){ err.textContent = '密碼錯誤'; document.documentElement.classList.remove('auto-login'); return; }
   S.pwd = pwd; sessionStorage.setItem('itri_pwd', pwd);
   document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='block';

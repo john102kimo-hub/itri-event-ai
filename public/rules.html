@@ -25,7 +25,7 @@
   <p class="crumb" id="crumb"></p>
   <h1 id="title">米亞的規則</h1>
   <nav class="rv-switch" aria-label="切換對象">
-    <a href="/rules">AI 憲法</a>
+    <a href="/rules">米亞通用憲法與法律</a>
     <a href="/rules?ta=media">媒體</a>
     <a href="/rules?ta=business">業務</a>
     <a href="/rules?ta=public">廠商／一般民眾</a>
@@ -47,8 +47,8 @@
       document.title = data.ta_label[ta] + '｜通則規範';
       MiaRules.renderTa(body, data, ta);
     } else {
-      document.getElementById('title').textContent = 'AI 憲法';
-      document.title = 'AI 憲法';
+      document.getElementById('title').textContent = '米亞通用憲法與法律';
+      document.title = '米亞通用憲法與法律';
       MiaRules.renderConstitution(body, data);
     }
   }).catch(() => { body.textContent = '讀不到規則資料，請重新整理再試一次。'; });

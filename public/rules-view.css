@@ -16,6 +16,17 @@
 .rv-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.75rem; word-break: break-word; }
 .rv-list { margin: 0; padding-left: 20px; font-size: 0.95rem; line-height: 1.9; }
 .rv-next { font-size: 0.9rem; color: #6b7280; margin: 0; }
+/* 可編輯的通則（批次 229） */
+.rv-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.rv-textarea { width: 100%; box-sizing: border-box; font: inherit; font-size: 0.95rem; line-height: 1.7; padding: 12px; border: 1px solid #d1d5db; border-radius: 6px; resize: vertical; min-height: 160px; }
+.rv-textarea:focus { outline: 2px solid #0F9E7A; outline-offset: 0; border-color: #0F9E7A; }
+.rv-editbar { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 8px 0 0; font-size: 0.85rem; color: #6b7280; }
+.rv-save { font: inherit; font-weight: 700; background: #0F9E7A; color: #fff; border: 0; border-radius: 6px; padding: 8px 24px; cursor: pointer; }
+.rv-save:disabled { opacity: 0.5; cursor: wait; }
+.rv-soft { font-size: 0.8rem; color: #6b7280; line-height: 1.6; margin: 8px 0 0; }
+.rv-warn { font-size: 0.85rem; line-height: 1.6; color: #92400e; background: #fffbeb; border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; }
+.rv-jump { margin: -8px 0 24px; }
+.rv-link { display: inline-block; font-size: 0.9rem; color: #0F7A5F; font-weight: 700; }
 @media (max-width: 600px) {
   .rv-meta { grid-template-columns: 1fr; gap: 0; }
   .rv-meta dd { margin-bottom: 8px; }

@@ -9,6 +9,9 @@ import { systemPromptFor, resolveEventContent, formatEventBasics, simulateEventD
 import { codeMatches, isAdminPassword, passwordFrom, authBlocked, authFailed, tooManyAttempts } from '../lib/auth.js';
 import { MEDIA_STAFF } from '../lib/media-name.js';
 import { isBusinessEvent, guardBusinessAnswer, blockedReplyWithInquiry } from '../lib/audience.js';
+import { getRulesBlock } from '../lib/answer-rules.js';
+import { getOrgBlock, stripOrgSourceNote } from '../lib/org-kb.js';
+import { isSensitiveEvent } from '../lib/sensitive-event.js';
 import { openInquiryLink } from '../lib/b2b.js';
 import { toTraditionalTW, createTraditionalStream, ZH_TW_RULE } from '../lib/zh-tw.js';
 import { reportAiFailure, BUSINESS_KEY_NAME } from '../lib/ai-alert.js';
@@ -338,7 +341,12 @@ export default async function handler(req, res) {
     const business = isBusinessEvent(event);
     // 企業場（批次 119）：有設 ANTHROPIC_API_KEY_BUSINESS 就用那一把，費用與每月上限跟記者那邊分開（見 lib/line-runtime.js askAnthropic()）
     const businessKey = business && !!process.env.ANTHROPIC_API_KEY_BUSINESS;
-    const systemPrompt = systemPromptFor(event);
+    // 批次 229：後台可編輯的通則規範（共通＋媒體或業務那份）；企業場另外帶機構資料（朱朱 12/08：客戶問「工研院在哪」要答得出來）。
+    // 都是空的時候 systemPrompt 逐 byte 跟以前一樣。記者場的網頁版維持不帶機構資料（LINE 版本來就有）。
+    const rulesBlock = await getRulesBlock(business ? 'business' : 'media');
+    // 機構資料的使用規則是寫給記者場的（「提醒記者向新聞聯絡人確認」）；企業場換成客戶看得懂的對象
+    const orgBlock = (business && !isSensitiveEvent(event)) ? (await getOrgBlock()).replace('提醒記者向新聞聯絡人確認', '提醒對方向業務窗口確認') : '';
+    const systemPrompt = systemPromptFor(event) + orgBlock + (rulesBlock ? '\n' + rulesBlock : '');
     const basicsBlock = formatEventBasics(event);
     const question = [...trimmed].reverse().find(m => m.role === 'user')?.content || '';
 
@@ -410,6 +418,8 @@ export default async function handler(req, res) {
       } else {
         reply = toTraditionalTW(text) || '抱歉，無法取得回應。';
         if (business && text) {
+          // 批次 229：企業場開始帶機構資料；模型自己補的「（以上是工研院一般公開資料，更新日期…）」那一行拿掉（同 LINE，批次 208）
+          if (orgBlock) reply = stripOrgSourceNote(reply);
           const modelReply = reply; // 語言要照模型原本那則答案判斷（固定回覆是中文，用它判斷英文提問會變中文）
           const guarded = guardBusinessAnswer(modelReply, event);
           reply = guarded.text;

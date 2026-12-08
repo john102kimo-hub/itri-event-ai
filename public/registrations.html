@@ -193,6 +193,9 @@
   .sugg { position: relative; } .sugg-list { border: 1px solid #cbd5d1; border-radius: 8px; background: #fff; margin-top: 4px; max-height: 190px; overflow: auto; }
   .sugg-list button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; font: inherit; font-size: .85rem; cursor: pointer; } .sugg-list button:hover { background: #f0fdf9; }
 </style>
+<script>/* 從後台同分頁帶著登入進來時，先不秀密碼畫面（朱朱 12/08：每次會閃一頁沒用的密碼頁）。驗證沒過才露出來；8 秒保險。 */
+(function(){try{if(sessionStorage.getItem('itri_pwd')){var de=document.documentElement;de.classList.add('auto-login');setTimeout(function(){de.classList.remove('auto-login');},8000);}}catch(e){}})();</script>
+<style>html.auto-login #gate{display:none}</style>
 </head>
 <body>
 
@@ -1233,7 +1236,7 @@ function dlQr(id, name) {
 (function () {
   const p = sessionStorage.getItem('itri_pwd');
   if (!p && STAFF) { document.body.classList.add('staff-mode'); loadList().then(enter).catch(() => relock()); return; }
-  if (p) { PWD = p; loadList().then(enter).catch(() => { sessionStorage.removeItem('itri_pwd'); }); }
+  if (p) { PWD = p; loadList().then(enter).catch(() => { sessionStorage.removeItem('itri_pwd'); document.documentElement.classList.remove('auto-login'); }); }
 })();
 </script>
 <script src="/admin-nav.js"></script>

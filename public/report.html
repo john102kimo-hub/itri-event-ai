@@ -74,6 +74,9 @@
   }
 </style>
 <link rel="stylesheet" href="/report-deck.css">
+<script>/* 從後台同分頁帶著登入進來時，先不秀密碼畫面（朱朱 12/08：每次會閃一頁沒用的密碼頁）。驗證沒過才露出來；8 秒保險。 */
+(function(){try{if(sessionStorage.getItem('itri_pwd')){var de=document.documentElement;de.classList.add('auto-login');setTimeout(function(){de.classList.remove('auto-login');},8000);}}catch(e){}})();</script>
+<style>html.auto-login #gate{display:none}</style>
 </head>
 <body>
 
@@ -135,7 +138,7 @@ async function load(){
     // report=1：成效口徑（批次 166，見 lib/report-scope.js）——已刪除／草稿／測試活動不算，每場只算活動當天起 14 天內，活動用現在的名稱
     const res = await fetch('/api/analytics?exclude_test=1&report=1', { headers: { 'X-Admin-Password': PASSWORD } });
     const data = await res.json();
-    if(data.error){ document.getElementById('gate-err').textContent = data.error; return; }
+    if(data.error){ document.getElementById('gate-err').textContent = data.error; document.documentElement.classList.remove('auto-login'); return; }
     ANALYTICS = data;
 
     // 媒體露出（同仁在編輯頁上傳的資料）；沒有也不影響報告主體

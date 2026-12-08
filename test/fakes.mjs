@@ -171,6 +171,7 @@ export function reset() {
   state.changes = [];
   state.qaLog = [];          // 批次 139：qa_log!A2:I 的列
   state.qaAppended = [];     // 批次 175：LINE／網頁問答真的 append 進 qa_log 的列（要設 GOOGLE_SPREADSHEET_ID 才會寫）
+  state.answerRules = [];   // 批次 229：answer_rules 分頁的列 [對象, 內容, 最後修改]
   state.orgKb = '';          // 批次 198：org_kb 分頁那一格的內容（空字串＝沒填，整個機制不影響原有行為）
   state.failPushTo = '';     // 批次 196：非空＝推播給這個 LINE ID 會失敗
   state.routeLog = [];       // 批次 195：route_log 的列 [時間, 1:1/group, intent, 場次, 把握度, 路徑, 問題前 60 字]
@@ -215,6 +216,7 @@ export const sheets = {
     if (range.startsWith('contacts_directory!')) return state.contactsDirectory ? [[state.contactsDirectory]] : [];
     if (range.startsWith('bot_memory!')) return state.memories.map(r => [...r]);
     if (range.startsWith('org_kb!')) return state.orgKb ? [[state.orgKb]] : []; // 批次 198：機構資料（一格存整份）
+    if (range.startsWith('answer_rules!')) return (state.answerRules || []).map(r => [...r]); // 批次 229：可編輯的通則規範
     if (range.startsWith('qa_log!')) return (state.qaLog || []).map(r => [...r]);          // 批次 139：待教清單掃的問答紀錄
     if (range.startsWith('teach_queue!')) return (state.teachQueue || []).map(r => [...r]); // 批次 139
     if (range.startsWith('event_changes!')) return (state.changes || []).map(r => [...r]);

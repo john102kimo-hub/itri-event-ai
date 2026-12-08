@@ -66,7 +66,7 @@ check('條目用 textContent／append 寫入，不用 innerHTML', /textContent =
 check('localStorage 讀寫有 try/catch（無痕視窗不會讓初始化中斷）', /function seenVersion\(\) \{ try \{/.test(code) && /function markSeen\(v\) \{ try \{/.test(code));
 check('讀不到或格式不對就不顯示（按鈕預設 hidden）', /id="ver-btn"[^>]*hidden/.test(html) && /!Array\.isArray\(list\) \|\| !list\.length/.test(code));
 check('Esc 關抽屜時擋住後面的 Esc 處理（不會連底下的視窗一起關）', /closeChangelog\(\)\) e\.stopImmediatePropagation\(\)/.test(code));
-check('手機版「更多」選單有更新內容入口', /label: `更新內容（Mia \$\{changelog\.latest\}）/.test(code));
+check('手機版「更多」選單有更新日誌入口', /label: `更新日誌（Mia \$\{changelog\.latest\}）/.test(code));
 
 /* ───────── 四、vercel.json ───────── */
 console.log('\n── 四、vercel.json ──');
