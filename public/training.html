@@ -1221,7 +1221,12 @@ async function init() {
     const chip = e.target.closest('.role-chip');
     if (chip) pickRole(Number(chip.dataset.i));
   });
-  renderInterlocutorPicker(); // 對象每次進頁面都從「記者」開始（批次 219）
+  // 網址帶 ?persona=client（或 reviewer）就預選那個對象（批次 223：後台「業務／客戶應對訓練」、業務客戶頁的「帶這位客戶去練習」）。
+  // 白名單比對，不認得的值照舊從「記者」開始；接著練（暫存還原）時以暫存記的對象為準。
+  const personaParam = params.get('persona');
+  if (personaParam && personaParam !== 'media' && INTERLOCUTORS.some((x) => x.id === personaParam)) interlocutor = personaParam;
+  renderInterlocutorPicker(); // 沒帶 persona 時對象每次進頁面都從「記者」開始（批次 219）
+  if (interlocutor !== 'media') applyInterlocutor();
   document.getElementById('with-picker').addEventListener('click', (e) => {
     const chip = e.target.closest('[data-with-i]');
     if (chip) pickInterlocutor(Number(chip.dataset.withI));
@@ -1259,6 +1264,7 @@ async function init() {
         document.getElementById('event-title').textContent = event.name + ' — 媒體訓練';
         document.getElementById('event-subtitle').textContent = 'AI 記者實戰演練';
         document.title = event.name + ' — 媒體訓練';
+        if (interlocutor !== 'media') applyInterlocutor(); // 網址預選了客戶／委員（批次 223）：標題換成主管訓練
       }
     }
   } catch(e) {}
@@ -1426,7 +1432,8 @@ function selectEvent(id) {
   eventId = id;
   serverHistFor = '';
   // 更新 URL（不重新整理）
-  history.replaceState(null, '', '/training?id=' + encodeURIComponent(id));
+  // persona 跟著留在網址上：重新整理或把連結轉給別人，對象不會變回記者（批次 223）
+  history.replaceState(null, '', '/training?id=' + encodeURIComponent(id) + (interlocutor !== 'media' ? '&persona=' + encodeURIComponent(interlocutor) : ''));
   // 移除選擇器，顯示進度條＋開始。
   // ⚠️ 用 id 找，不要用「info-card 的下一個兄弟」——那一格在批次 72 之後是媒體橫幅，
   // 找錯人會把橫幅整個刪掉。
@@ -1446,6 +1453,7 @@ function selectEvent(id) {
     document.getElementById('event-subtitle').textContent = 'AI 記者實戰演練';
     document.title = eventName + ' — 媒體訓練';
   }
+  if (interlocutor !== 'media') applyInterlocutor(); // 同上（批次 223）
   renderLastSession();
   offerResume();
   loadServerHistory();
