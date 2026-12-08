@@ -60,6 +60,7 @@ function fakeRes() {
 }
 const sandbox = {
   console: { log() {}, warn() {}, error() {} }, setTimeout, clearTimeout, setInterval, clearInterval,
+  Date, // SHIFT_DAYS 會把測試行程的 Date 往後推；沙盒要用同一個，不然「今天」對不上
   localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   sessionStorage: { getItem: () => null, setItem() {}, removeItem() {} },
   location: { reload() {}, href: '', search: '', origin: 'http://x' },
