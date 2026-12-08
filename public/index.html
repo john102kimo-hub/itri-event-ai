@@ -61,6 +61,31 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); min-
 .login-btn:hover { background: var(--primary-dark); }
 #login-error { color: #ef4444; font-size: 0.85rem; margin-top: 8px; display: none; }
 
+/* ── 版本歷程（批次 222）：左上角「Mia 1.0」小字，點開右側抽屜。不彈窗、不動畫。 ── */
+.ver-btn { display:inline-flex; align-items:center; gap:5px; margin-top:6px; padding:2px 0; background:none; border:0;
+  color:rgba(255,255,255,0.6); font-family:var(--font); font-size:0.72rem; cursor:pointer; }
+.ver-btn:hover, .ver-btn:focus-visible { color:#fff; text-decoration:underline; outline:none; }
+.ver-dot { width:7px; height:7px; border-radius:50%; background:#f59e0b; display:none; }
+.ver-btn.has-new .ver-dot, .nav-more-btn.has-new .ver-dot { display:inline-block; }
+.nav-more-btn { position:relative; }
+.nav-more-btn .ver-dot { position:absolute; top:6px; right:calc(50% - 16px); }
+#ver-drawer { position:fixed; top:0; right:0; bottom:0; width:360px; max-width:100vw; background:#fff; z-index:9100; /* 蓋過右下角的米亞助理（9000） */
+  border-left:1px solid var(--border); box-shadow:-4px 0 16px rgba(0,0,0,0.08); display:none; flex-direction:column; }
+#ver-drawer.open { display:flex; }
+@media (max-width: 768px) { #ver-drawer { width:100%; border-left:0; } }
+#ver-backdrop { position:fixed; inset:0; z-index:9099; display:none; }
+#ver-backdrop.open { display:block; }
+.ver-head { display:flex; align-items:center; justify-content:space-between; padding:16px 20px; border-bottom:1px solid var(--border); }
+.ver-head h2 { font-size:1rem; font-weight:700; }
+.ver-close { background:none; border:0; font-size:20px; color:var(--muted); cursor:pointer; padding:4px; line-height:1; }
+.ver-close:hover, .ver-close:focus-visible { color:var(--text); }
+.ver-list { overflow-y:auto; padding:8px 20px 24px; }
+.ver-entry { padding:16px 0; border-bottom:1px solid var(--border); }
+.ver-entry:last-child { border-bottom:0; }
+.ver-entry h3 { font-size:0.92rem; font-weight:700; display:flex; align-items:baseline; gap:10px; }
+.ver-entry h3 time { font-size:0.78rem; font-weight:400; color:var(--muted); }
+.ver-entry ul { margin:8px 0 0 18px; font-size:0.86rem; line-height:1.7; color:var(--text); }
+
 /* ── 主介面 ─────────────────────────────────────────────── */
 #app { display: none; }
 
@@ -550,11 +575,23 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
 
 <!-- 主介面 -->
 <div id="app">
+  <!-- 版本歷程抽屜（批次 222）：內容來自 /changelog.json -->
+  <div id="ver-backdrop" onclick="closeChangelog()"></div>
+  <aside id="ver-drawer" role="dialog" aria-modal="false" aria-labelledby="ver-title" tabindex="-1">
+    <div class="ver-head">
+      <h2 id="ver-title">更新內容</h2>
+      <button type="button" class="ver-close" onclick="closeChangelog()" aria-label="關閉"><i class="ti ti-x"></i></button>
+    </div>
+    <div class="ver-list" id="ver-list"></div>
+  </aside>
   <!-- 側邊欄 -->
   <div id="sidebar">
     <div class="sidebar-logo">
       <h2>工研院活動<br>AI 溝通平台</h2>
-      <span>ITRI Event AI</span>
+      <span>ITRI Event AI</span><br>
+      <button type="button" class="ver-btn" id="ver-btn" onclick="openChangelog()" aria-haspopup="dialog" hidden>
+        <span id="ver-label"></span><span class="ver-dot" aria-hidden="true"></span>
+      </button>
     </div>
     <!-- 批次 157：左欄 9 項整理成 7 項、分三區。成效報告改成「問答與成效」頁右上角的按鈕（報告是從問答資料做出來的）；
          邀訪窗口分工與記者名單健檢合成「記者與邀訪」；企業洽案獨立在最下面（企業場也不再列在活動管理）。
@@ -586,7 +623,7 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
     </a>
     <!-- 手機才出現：把電腦版側邊欄多出來的項目收在這裡（批次 104） -->
     <button class="nav-item nav-more-btn" id="nav-more-btn" onclick="openNavMore(this)" aria-haspopup="true">
-      <i class="ti ti-dots"></i> 更多
+      <i class="ti ti-dots"></i> 更多<span class="ver-dot" aria-hidden="true"></span>
     </button>
     <div class="sidebar-bottom">
       <button class="logout-btn" onclick="logout()">
@@ -1108,6 +1145,75 @@ if (savedPwd) {
   loadAll();
 }
 
+// ── 版本歷程（批次 222）──────────────────────────────────
+// 資料在 /changelog.json（新的在前）。看過哪一版記在 localStorage；讀不到檔就整個不顯示，不打擾。
+const CHANGELOG_SEEN_KEY = 'mia_seen_version';
+const changelog = { entries: [], latest: '', hasNew: false, opener: null };
+function seenVersion() { try { return localStorage.getItem(CHANGELOG_SEEN_KEY) || ''; } catch (e) { return ''; } }
+function markSeen(v) { try { localStorage.setItem(CHANGELOG_SEEN_KEY, v); } catch (e) { /* 無痕視窗擋 localStorage 時就每次都亮點，不影響使用 */ } }
+async function loadChangelog() {
+  try {
+    const res = await fetch('/changelog.json', { cache: 'no-cache' });
+    if (!res.ok) return;
+    const list = await res.json();
+    if (!Array.isArray(list) || !list.length || !list[0].version) return;
+    changelog.entries = list;
+    changelog.latest = String(list[0].version);
+    changelog.hasNew = seenVersion() !== changelog.latest;
+    renderVersionBadge();
+  } catch (e) { /* 讀不到就不顯示 */ }
+}
+function renderVersionBadge() {
+  const btn = document.getElementById('ver-btn');
+  document.getElementById('ver-label').textContent = `Mia ${changelog.latest}`;
+  btn.hidden = false;
+  btn.setAttribute('aria-label', `Mia ${changelog.latest} 更新內容${changelog.hasNew ? '（有新版本）' : ''}`);
+  btn.classList.toggle('has-new', changelog.hasNew);
+  document.getElementById('nav-more-btn').classList.toggle('has-new', changelog.hasNew);
+}
+function openChangelog() {
+  if (!changelog.latest) return;
+  const list = document.getElementById('ver-list');
+  list.replaceChildren(...changelog.entries.map(entry => {
+    const box = document.createElement('section');
+    box.className = 'ver-entry';
+    const h = document.createElement('h3');
+    h.append(`Mia ${entry.version}`);
+    const t = document.createElement('time');
+    t.dateTime = entry.date || '';
+    t.textContent = entry.date || '';
+    h.append(t);
+    const ul = document.createElement('ul');
+    for (const item of entry.items || []) { const li = document.createElement('li'); li.textContent = item; ul.append(li); }
+    box.append(h, ul);
+    return box;
+  }));
+  changelog.opener = document.activeElement;
+  document.getElementById('ver-backdrop').classList.add('open');
+  const drawer = document.getElementById('ver-drawer');
+  drawer.classList.add('open');
+  drawer.querySelector('.ver-close').focus();
+  markSeen(changelog.latest);
+  changelog.hasNew = false;
+  renderVersionBadge();
+}
+function closeChangelog() {
+  const drawer = document.getElementById('ver-drawer');
+  if (!drawer.classList.contains('open')) return false;
+  drawer.classList.remove('open');
+  document.getElementById('ver-backdrop').classList.remove('open');
+  // 手機版是從「更多」選單點開的，那顆按鈕已經隨選單移除，焦點改回「更多」
+  const back = [changelog.opener, document.getElementById('ver-btn'), document.getElementById('nav-more-btn')]
+    .find(el => el && document.contains(el) && el.offsetParent !== null);
+  if (back) back.focus();
+  return true;
+}
+document.addEventListener('keydown', e => {
+  // 這個 listener 比其他 Esc 處理早註冊；用 stopImmediatePropagation 才擋得住同一個 document 上後面的 listener
+  if (e.key === 'Escape' && closeChangelog()) e.stopImmediatePropagation();
+});
+loadChangelog();
+
 // ── 視圖切換 ─────────────────────────────────────────────
 // 用 data-view 屬性比對，不用陣列位置——之前用「第 N 個 .nav-item」對應「第 N 個視圖名稱」，
 // 側邊欄一旦插入新項目（例如行事曆）順序就會全部錯位，改成屬性比對就不怕再加項目。
@@ -1556,6 +1662,7 @@ function openNavMore(btn) {
     { icon: 'ticket', label: '活動報名', run: () => { location.href = '/registrations'; } },
     { icon: 'chart-histogram', label: '成效報告', run: () => { location.href = '/report'; } },
     { icon: 'briefcase', label: '企業洽案管理', run: () => { location.href = '/b2b'; } },
+    ...(changelog.latest ? [{ icon: 'sparkles', label: `更新內容（Mia ${changelog.latest}）${changelog.hasNew ? '・有新版本' : ''}`, run: () => openChangelog() }] : []),
     { sep: true },
     { icon: 'logout', label: '登出', run: () => logout() }
   ];

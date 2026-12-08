@@ -96,7 +96,7 @@
       ]
     },
     {
-      "source": "/(reg-status|reg-status\\.html|impact|impact\\.html|staff|staff\\.html)(/*)",
+      "source": "/(reg-status|reg-status\\.html|impact|impact\\.html|staff|staff\\.html|changelog\\.json)(/*)",
       "headers": [
         {
           "key": "X-Robots-Tag",
