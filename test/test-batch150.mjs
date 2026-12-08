@@ -113,7 +113,8 @@ await post({ mode: 'log_session', event_id: 'e1', trainee: '林副總', scores: 
 console.log('\n── 五、不混進記者的問答 ──');
 {
   const users = [];
-  for (const dir of ['lib', 'api']) for (const f of fs.readdirSync(path.join(ROOT, dir))) if (f.endsWith('.js') && /training_qa/.test(read(`${dir}/${f}`))) users.push(`${dir}/${f}`);
+  // lib/data-class.js 是資料分級表（批次 228），只列出分頁名稱與等級，不讀不寫任何分頁，所以不算「碰」
+  for (const dir of ['lib', 'api']) for (const f of fs.readdirSync(path.join(ROOT, dir))) if (f.endsWith('.js') && `${dir}/${f}` !== 'lib/data-class.js' && /training_qa/.test(read(`${dir}/${f}`))) users.push(`${dir}/${f}`);
   check('★ 整個程式裡只有 api/training.js 碰 training_qa（qa_log 的統計、待教清單、露出交叉分析、助理、匯出都不會看到它）', users.join() === 'api/training.js', users.join());
   fresh();
   await post({ mode: 'log_session', event_id: 'e1', trainee: '王處長', scores: [6], turns: [{ q: '這部分我沒有資料嗎', a: '這部分我沒有資料', score: 6 }] });
