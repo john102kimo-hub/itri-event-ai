@@ -117,7 +117,7 @@
       el.append(common);
       if (edit.orgHref) el.append(orgSection(edit.orgHref));
     }
-    const s2 = section('法規（系統內建）', '寫在程式的提示詞裡，改要改程式。重要，但不是保證。');
+    const s2 = section('法規（系統內建）', '寫在程式的提示詞裡，規則本身要改程式（括號裡寫了資料內容在哪裡改）。重要，但不是保證。');
     s2.append(regulationList(data.regulations.map((r) => r.text)));
     const s3 = section('法案（單場）', '每一場活動自己的資料，由承辦同仁在活動編輯頁維護。');
     s3.append(regulationList(data.acts));
@@ -155,7 +155,7 @@
       el.append(box);
       if (edit.orgHref) el.append(orgSection(edit.orgHref));
     }
-    const s2 = section('法規（系統內建）', '寫在程式的提示詞或設定裡，改要改程式。偶爾沒照做不至於出事。');
+    const s2 = section('法規（系統內建）', '寫在程式的提示詞或設定裡，規則本身要改程式（括號裡寫了資料內容在哪裡改）。偶爾沒照做不至於出事。');
     s2.append(regulationList(data.regulations.filter((r) => r.ta.includes(ta)).map((r) => r.text)));
     el.append(s2);
     if (prefs === undefined) return;

@@ -82,9 +82,9 @@ console.log('\n── 二、接進米亞的回答 ──');
 const rt = read('lib/line-runtime.js'), rep = read('lib/line-reporter.js'), chat = read('api/chat.js');
 check('★ LINE 唯一模型入口 askAnthropic()：語氣偏好後面接通則，企業場用業務那份', /const styleRules = \[formatStyleRules\(await getMemories\(\)\), await getRulesBlock\(business \? 'business' : 'media'\)\]\.filter\(Boolean\)\.join\('\\n'\);/.test(rt));
 check('　 LINE 答案出口檢查算得到同一段（模型看到的字）', /const styleRules = \[formatStyleRules\(memories\), await getRulesBlock\(isBusinessEvent\(event\) \? 'business' : 'media'\)\]/.test(rep));
-check('★ LINE：企業場也帶機構資料，敏感場次照舊不帶', /const orgBlock = sensitive \? '' : await getOrgBlock\(\);/.test(rep));
+check('★ LINE：企業場也帶機構資料，敏感場次照舊不帶', /const orgBlock = sensitive \? '' : isBusinessEvent\(event\)/.test(rep) && /提醒對方向業務窗口確認/.test(rep)); // 行為面見 test-batch229-wiring.mjs
 check('★ 網頁：通則接在 system prompt；企業場（非敏感）帶機構資料；記者場網頁維持不帶機構資料', /const rulesBlock = await getRulesBlock\(business \? 'business' : 'media'\);/.test(chat)
-  && /const orgBlock = \(business && !isSensitiveEvent\(event\)\) \? await getOrgBlock\(\) : '';/.test(chat)
+  && /const orgBlock = \(business && !isSensitiveEvent\(event\)\) \? \(await getOrgBlock\(\)\)\.replace\('提醒記者向新聞聯絡人確認', '提醒對方向業務窗口確認'\) : '';/.test(chat)
   && /const systemPrompt = systemPromptFor\(event\) \+ orgBlock \+ \(rulesBlock \? '\\n' \+ rulesBlock : ''\);/.test(chat));
 check('　 企業場金額出口檢查照舊只認這一場的知識庫（憲法第 5 條）', /guardBusinessAnswer/.test(chat) && /guardBusinessAnswer/.test(rep));
 
