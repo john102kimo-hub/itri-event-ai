@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex,nofollow">
+<title>米亞的規則</title>
+<!-- 批次 223：不需要密碼的唯讀頁。給用個人連結登入的業務同仁看「業務通則規範」與 AI 憲法；
+     內容全部來自 /constitution.json（docs/constitution.md 產生），repo 本來就公開，沒有不能看的東西。
+     ?ta=media|business|public 看該對象的規範；不帶看整部 AI 憲法。 -->
+<link rel="stylesheet" href="/rules-view.css">
+<style>
+  body { margin: 0; background: #fff; color: #1f2328; font-family: 'PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 20px 64px; }
+  .crumb { font-size: 0.8rem; color: #6b7280; margin: 0 0 4px; }
+  h1 { font-size: 1.5rem; margin: 0 0 20px; }
+  nav.rv-switch { display: flex; flex-wrap: wrap; gap: 16px; margin-bottom: 24px; border-bottom: 1px solid #e5e7eb; }
+  nav.rv-switch a { padding: 8px 0; color: #6b7280; text-decoration: none; font-size: 0.9rem; }
+  nav.rv-switch a[aria-current="page"] { color: #1f2328; font-weight: 700; border-bottom: 2px solid #1f2328; }
+  nav.rv-switch a:focus-visible { outline: 2px solid #0F7A5F; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<main>
+  <p class="crumb" id="crumb"></p>
+  <h1 id="title">米亞的規則</h1>
+  <nav class="rv-switch" aria-label="切換對象">
+    <a href="/rules">AI 憲法</a>
+    <a href="/rules?ta=media">媒體</a>
+    <a href="/rules?ta=business">業務</a>
+    <a href="/rules?ta=public">廠商／一般民眾</a>
+  </nav>
+  <div id="rv-body" aria-live="polite">載入中…</div>
+</main>
+<script src="/rules-view.js"></script>
+<script>
+(function () {
+  const ta = new URLSearchParams(location.search).get('ta') || '';
+  const known = MiaRules.TA.includes(ta);
+  const here = known ? '/rules?ta=' + ta : '/rules';
+  document.querySelectorAll('nav.rv-switch a').forEach((a) => { if (a.getAttribute('href') === here) a.setAttribute('aria-current', 'page'); });
+  const body = document.getElementById('rv-body');
+  MiaRules.load().then((data) => {
+    if (known) {
+      document.getElementById('crumb').textContent = data.ta_label[ta];
+      document.getElementById('title').textContent = '通則規範';
+      document.title = data.ta_label[ta] + '｜通則規範';
+      MiaRules.renderTa(body, data, ta);
+    } else {
+      document.getElementById('title').textContent = 'AI 憲法';
+      document.title = 'AI 憲法';
+      MiaRules.renderConstitution(body, data);
+    }
+  }).catch(() => { body.textContent = '讀不到規則資料，請重新整理再試一次。'; });
+})();
+</script>
+</body>
+</html>

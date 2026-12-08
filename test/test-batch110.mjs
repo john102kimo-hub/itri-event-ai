@@ -291,7 +291,8 @@ check('記者公開頁（/event、/register、guide、短網址）維持可被�
 // 批次 151 加了 /impact（計畫成效唯讀頁，同樣搭在 api/events.js 上，functions 不變）
 // 批次 209 加了 /staff（同仁專屬連結頁，搭在 api/events.js 上，functions 不變）
 // 批次 121 加了 /t/:id、/n/:id（批次 122 再加 /i/:id）三條短網址 rewrite（搭在 api/event-page.js 上，functions 不變）
-check('原有的 rewrites、functions、crons 沒被動到', vercel.rewrites.length === 18 && Object.keys(vercel.functions).length === 7 && vercel.crons.length === 11); // 批次 139 多了每天一次的 cron_teach；批次 140 多了 api/media.js 的 maxDuration（名片辨識是視覺 AI 呼叫）
+// 批次 223 加了 /rules（AI 憲法與通則規範的唯讀頁，純靜態，functions 不變）
+check('原有的 rewrites、functions、crons 沒被動到', vercel.rewrites.length === 19 && Object.keys(vercel.functions).length === 7 && vercel.crons.length === 11); // 批次 139 多了每天一次的 cron_teach；批次 140 多了 api/media.js 的 maxDuration（名片辨識是視覺 AI 呼叫）
 
 /* ───────── 七、CDN 資源的 SRI、.gitignore、CI ───────── */
 console.log('\n── 七、供應鏈與工程衛生 ──');

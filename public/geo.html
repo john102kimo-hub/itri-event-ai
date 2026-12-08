@@ -718,6 +718,7 @@ async function unlock(){
   S.pwd = pwd; sessionStorage.setItem('itri_pwd', pwd);
   document.getElementById('gate').style.display='none';
   document.getElementById('app').style.display='block';
+  if (typeof MiaNav !== 'undefined') MiaNav.render({ role: 'admin', page: 'geo' }); // 批次 223：密碼驗過才畫後台導覽（同仁 ?code= 不畫）
   bindTabs();
   loadAll();
 }
@@ -2589,6 +2590,7 @@ const delEvent = (id) => stopTracking(id, '這場活動');
 
 function esc(s){ return String(s??'').replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
 </script>
+<script src="/admin-nav.js"></script>
 <script src="/mia-assistant.js" defer></script>
 </body>
 </html>

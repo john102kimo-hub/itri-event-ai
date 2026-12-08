@@ -258,7 +258,7 @@ const escHtml = load(INDEX, ['escHtml'], [], {}).escHtml;
 
   // 記者名單健檢的入口
   check('★ 記者名單健檢找得到入口（以前只能自己記網址）：批次 157 起放在「記者與邀訪」頁右上角，同分頁開（帶得到登入狀態）', /<a class="btn btn-outline" href="\/media\.html"[^>]*><i class="ti ti-users"><\/i> 記者名單健檢<\/a>/.test(INDEX) && !/target="_blank"[^>]*media\.html/.test(INDEX));
-  check('　 手機底部選單的「更多」有「記者與邀訪」（名單健檢在那一頁裡）', /label: '記者與邀訪', run: \(\) => showView\('contacts'\)/.test(fnSource(INDEX, 'openNavMore')));
+  check('　 手機底部選單的「更多」有「記者與邀訪」（名單健檢在那一頁裡；批次 223 起從 /admin-nav.js 的清單產生）', /nav\.groupsFor\('admin'\)/.test(fnSource(INDEX, 'openNavMore')) && /\{ id: 'contacts', label: '記者與邀訪', href: '\/admin#contacts', view: 'contacts'/.test(fs.readFileSync(path.join(ROOT, 'public/admin-nav.js'), 'utf8')));
 
   // 範本下拉依活動日期排
   const opts = [];

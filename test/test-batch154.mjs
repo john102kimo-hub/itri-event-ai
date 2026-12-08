@@ -12,14 +12,21 @@ const ROOT = path.join(import.meta.dirname, '..');
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const idx = read('public/index.html');
 const b2b = read('public/b2b.html');
+// 批次 223：側欄改由 /admin-nav.js 依清單畫（方向三：依對象分三組），這裡改檢查那份清單
+const { runInNewContext } = await import('node:vm');
+const navWin = {};
+runInNewContext(read('public/admin-nav.js'), { window: navWin });
+const Nav = navWin.MiaNav;
+const navItems = [...Nav.groupsFor('admin').flatMap((g) => g.items), ...Nav.footerFor('admin')];
 
 console.log('\n── 一、入口 ──');
 {
-  const side = (idx.match(/<a class="nav-item nav-secondary" href="\/b2b"[^>]*>[\s\S]*?<\/a>/) || [''])[0];
-  check('電腦版側邊欄：有「企業洽案管理」（批次 157 由「業發處（合作洽詢）」改名），連到 /b2b', /企業洽案管理/.test(side) && /ti-briefcase/.test(side), side);
-  check('★ 同一分頁開（沒有 target=_blank）：管理員密碼在這個分頁的 sessionStorage，開新分頁就要重新登入', !/target=/.test(side));
-  check('手機「更多」選單也有，同一分頁開 /b2b', /label: '企業洽案管理', run: \(\) => \{ location\.href = '\/b2b'; \}/.test(idx));
-  check('電腦版入口是次要項目（nav-secondary）：手機底部選單不被塞滿，改放在「更多」', /class="nav-item nav-secondary" href="\/b2b"/.test(idx));
+  const biz = navItems.find((it) => it.id === 'b2b-inbox') || {};
+  const more = (idx.match(/function openNavMore\(btn\) \{[\s\S]*?\n\}/) || [''])[0];
+  check('電腦版側邊欄：有「企業洽案管理」（批次 157 由「業發處（合作洽詢）」改名），連到 /b2b（批次 223 起直接開洽案分頁）', biz.label === '企業洽案管理' && /^\/b2b(#t=inbox)?$/.test(biz.href), JSON.stringify(biz));
+  check('★ 同一分頁開（沒有 target=_blank）：管理員密碼在這個分頁的 sessionStorage，開新分頁就要重新登入', !/target=/.test(read('public/admin-nav.js')) && !/target=/.test(more));
+  check('手機「更多」選單也有，同一分頁開 /b2b', /Nav\.groupsFor\('admin'\)|nav\.groupsFor\('admin'\)/.test(more) && /location\.href = it\.href/.test(more) && !biz.primary);
+  check('電腦版入口是次要項目（不在手機底部選單常駐）：手機底部選單不被塞滿，改放在「更多」', !biz.primary);
 }
 
 console.log('\n── 二、不用重新登入 ──');
@@ -40,7 +47,7 @@ console.log('\n── 四、結構 ──');
 {
   const vercel = JSON.parse(read('vercel.json'));
   const fns = fs.readdirSync(path.join(ROOT, 'api')).filter((f) => f.endsWith('.js'));
-  check('★ api/ 仍是 11 支；排程仍是 11 個（批次 177、179 多了 cron_remind 三班、批次 188 多了 watch_cron）；rewrites 是 18 條（批次 209 加了 /staff）（/b2b 批次 119 就有了）', fns.length === 11 && vercel.crons.length === 11 && vercel.rewrites.length === 18);
+  check('★ api/ 仍是 11 支；排程仍是 11 個（批次 177、179 多了 cron_remind 三班、批次 188 多了 watch_cron）；rewrites 是 19 條（批次 209 加了 /staff、批次 223 加了 /rules）（/b2b 批次 119 就有了）', fns.length === 11 && vercel.crons.length === 11 && vercel.rewrites.length === 19);
   const hdr = (p) => { const o = {}; for (const rule of vercel.headers) if (new RegExp('^' + rule.source + '$').test(p)) for (const h of rule.headers) o[h.key] = h.value; return o; };
   check('/b2b 的安全標頭（不可被嵌入）本來就有', ['/b2b', '/b2b.html'].every((p) => hdr(p)['X-Frame-Options'] === 'SAMEORIGIN'));
 }
