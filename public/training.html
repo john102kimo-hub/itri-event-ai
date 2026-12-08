@@ -1285,6 +1285,8 @@ async function loadTrainingEvents() {
     try {
       const r = await fetch('/api/events?action=list_admin', { headers: { 'X-Admin-Password': TRAINING_PWD } });
       if (r.ok) {
+        // 批次 223：後台密碼驗過才畫後台導覽；主管用 ?code= 進來的永遠不畫
+        if (!TRAINING_CODE && typeof MiaNav !== 'undefined') MiaNav.render({ role: 'admin', page: interlocutor === 'client' ? 'training-client' : 'training' });
         const d = await r.json();
         return (d.events || []).filter(e => e.status !== 'archived');
       }
@@ -2508,5 +2510,6 @@ function escHtml(str) {
 
 init();
 </script>
+<script src="/admin-nav.js"></script>
 </body>
 </html>

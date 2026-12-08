@@ -17,6 +17,7 @@
 // POST {action:'contacts_directory_save',content} → 整份覆蓋儲存
 // GET  ?action=org_kb                             → 機構資料原文＋字數／過期條目統計（後台編輯用，批次 198）
 // POST {action:'org_kb_save',content}             → 整份覆蓋儲存（上限 6,000 字）
+// GET  ?action=answer_prefs                       → 同仁在 LINE 交代的回答偏好（只讀、只回生效中的語氣偏好，批次 223）
 // ── 同仁專屬連結（批次 209，不需管理員密碼，改驗環境變數 STAFF_LINK_KEY；見 lib/staff-link.js）──
 // GET  ?action=staff_list              → 活動清單＋各場編輯連結（header X-Staff-Key）
 // POST {action:'staff_create',name,event_date?,venue?} → 新增一場未發布草稿
@@ -46,6 +47,7 @@ import { addMemory, forgetMemory } from '../lib/assistant-memory.js';
 import { createLimiter, clientIp } from '../lib/rate-limit.js';
 import { webGuide } from '../lib/event-guide.js';
 import { handleStaffList, handleStaffCreate } from '../lib/staff-link.js';
+import { MEMORY_RANGE, parseMemoryRows, ON as MEMORY_ON } from '../lib/bot-memory.js';
 
 // 跟 events 的 knowledge_base 同一個上限理由：Google Sheets 單一儲存格上限約 5 萬字元，
 // 這份清單目前十幾行遠遠用不到，留餘裕只是避免同仁哪天貼了整份含備註的原始文件進來。
@@ -198,6 +200,20 @@ export default async function handler(req, res) {
       } catch (err) {
         return res.status(500).json({ error: err.message });
       }
+    }
+
+    // 同仁交代的回答偏好（批次 223）：通則規範頁唯讀顯示。只讀不寫——直接讀表、不走 getMemories()，
+    // 因為那支在分頁不存在時會順手建分頁；這裡分頁不在就當作還沒有人交代過。
+    // 篩法跟 formatStyleRules() 一樣（生效中＋語氣），畫面上看到的就是每次模型呼叫實際收到的那幾條；
+    // 等確認（pending）、已忘記（off）的不回。也不回「誰交代的」：那欄是 LINE 名稱，後台這頁用不到。
+    if (action === 'answer_prefs') {
+      if (!requireAdmin(req, res, password)) return;
+      let rows = [];
+      try { rows = await readRange(MEMORY_RANGE); } catch (err) {
+        if (!/Unable to parse range/i.test(err.message)) return res.status(500).json({ error: err.message });
+      }
+      const prefs = parseMemoryRows(rows).filter((m) => m.status === MEMORY_ON && m.type === 'style').map((m) => ({ text: m.text, at: m.at }));
+      return res.status(200).json({ prefs });
     }
 
     // 批次 110：猜編輯碼的人（錯得太多次的來源）在讀 Sheets 之前就擋下來，也順便擋掉亂填 id 的讀取

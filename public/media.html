@@ -397,6 +397,7 @@ function enterApp(r){
   const admin = S.role==='admin';
   document.getElementById('admin-panel').style.display = admin ? 'block' : 'none';
   document.getElementById('back-admin').style.display = admin ? 'inline-block' : 'none';
+  if (admin && typeof MiaNav !== 'undefined') MiaNav.render({ role: 'admin', page: 'contacts' }); // 批次 223：管理員才畫後台導覽（記者名單健檢屬於「記者與邀訪」）
   document.getElementById('pending-tools').style.display = admin ? 'block' : 'none';
   render(r);
   if(admin){ loadMailRequests(); loadAll(1); }
@@ -1081,6 +1082,7 @@ async function downloadOutlookCsv(){
 })();
 document.getElementById('gate-input').addEventListener('keydown', e=>{ if(e.key==='Enter') unlock(); });
 </script>
+<script src="/admin-nav.js"></script>
 <script src="/mia-assistant.js" defer></script>
 </body>
 </html>

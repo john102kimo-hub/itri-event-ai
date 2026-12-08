@@ -69,7 +69,9 @@
     el.append(s1, s2, s3);
   }
 
-  function renderTa(el, data, ta) {
+  // prefs：同仁在 LINE 交代的回答偏好（後台用管理員身分讀 answer_prefs 帶進來）。
+  //   undefined＝這一頁沒有權限讀（/rules 不需要密碼）→ 整節不畫；null＝讀失敗；陣列＝讀到的生效中偏好。
+  function renderTa(el, data, ta, prefs) {
     if (!TA.includes(ta)) throw new Error('不認得的對象');
     const labels = data.ta_label || {};
     el.replaceChildren();
@@ -83,9 +85,13 @@
     }
     const s2 = section('法規', '寫在提示詞或設定裡，偶爾沒照做不至於出事。');
     s2.append(regulationList(data.regulations.filter((r) => r.ta.includes(ta)).map((r) => r.text)));
-    const s3 = section('同仁交代的回答偏好');
-    s3.append(h('p', 'rv-next', '下一版加入：這裡會列出同仁在 LINE 交代米亞的回答偏好（只能看）。'));
-    el.append(s1, s2, s3);
+    el.append(s1, s2);
+    if (prefs === undefined) return;
+    const s3 = section('同仁交代的回答偏好', '同仁在 LINE 職員模式交代米亞的語氣偏好，全站通用、每一次回答都會帶上。這裡只能看；要改請在 LINE 對米亞說「忘記…」。');
+    if (prefs === null) s3.append(h('p', 'rv-next', '讀不到回答偏好，請重新整理再試一次。'));
+    else if (!prefs.length) s3.append(h('p', 'rv-next', '目前沒有生效中的偏好。在 LINE 進入職員模式、對米亞說「記住：回答再短一點」這類話，確認後就會出現在這裡。'));
+    else s3.append(regulationList(prefs.map((p) => p.text)));
+    el.append(s3);
   }
 
   const api = { load, renderConstitution, renderTa, TA };

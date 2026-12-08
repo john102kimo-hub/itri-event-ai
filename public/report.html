@@ -152,6 +152,7 @@ async function load(){
 
     document.getElementById('gate').style.display='none';
     document.getElementById('report').style.display='block';
+    if (typeof MiaNav !== 'undefined') MiaNav.render({ role: 'admin', page: 'analytics' }); // 批次 223：密碼驗過才畫後台導覽（成效報告屬於「問答與成效」）
     render();
     // #deck、#deck-3 開整體簡報；#deck=活動代碼（或 #deck=活動代碼/3）開那一場的簡報
     const evHash = location.hash.match(/^#deck=([^/]+)/);
@@ -305,6 +306,7 @@ function escHtml(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/
 })();
 </script>
 <script src="/report-deck.js"></script>
+<script src="/admin-nav.js"></script>
 <script src="/mia-assistant.js" defer></script>
 </body>
 </html>

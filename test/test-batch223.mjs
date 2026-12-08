@@ -90,7 +90,28 @@ check('　 頁面本身也標 noindex', /<meta name="robots" content="noindex,no
 check('★ 不要密碼、不打 API（只讀靜態 constitution.json）', !/itri_pwd|\/api\//.test(rulesHtml + rv) && /fetch\('\/constitution\.json'/.test(rv));
 check('　 ?ta= 只認白名單，其他一律回整部憲法', /MiaRules\.TA\.includes\(ta\)/.test(rulesHtml));
 check('　 畫面只用 textContent（不插 HTML）', !/\.innerHTML\s*=|insertAdjacentHTML\(|document\.write\(/.test(rulesHtml + rv));
-check('　 業務頁保留「回答偏好：下一版加入」那一行', /下一版加入/.test(rv));
+check('　 回答偏好那一節只在有傳資料時畫（細節在 test-batch223-prefs.mjs）', /if \(prefs === undefined\) return;/.test(rv));
+
+/* ───────── 六、各頁接上導覽（方向三）───────── */
+console.log('\n── 六、各頁接上導覽 ──');
+const idxHtml = read('public/index.html');
+check('★ 後台首頁：登入成功、自動登入兩條路都在顯示畫面後才畫導覽（enterNav）', (idxHtml.match(/getElementById\('app'\)\.style\.display = 'block';\n\s*enterNav\(\);/g) || []).length === 2);
+check('　 網址 # 只認導覽清單裡的畫面，其他回活動管理', /if \(!views\.includes\(name\)\) name = 'events';/.test(idxHtml) && /MiaNav\.VIEWS\.includes\(h\)\) \? h : 'events'/.test(idxHtml));
+check('　 沒登入不理會 # 的變化', /addEventListener\('hashchange', \(\) => \{ if \(state\.password\) showView/.test(idxHtml));
+check('　 導覽清單的畫面都對得到後台首頁的區塊', Nav.VIEWS.every((v) => (v === 'constitution' || v.startsWith('rules-')) ? /id="view-rules"/.test(idxHtml) : idxHtml.includes(`id="view-${v}"`)), Nav.VIEWS.join());
+check('　 版本小點與 Mia 版本小字留在原處（導覽只填 #mia-nav-groups，不重畫整個側欄）', /<nav id="mia-nav-groups"/.test(idxHtml) && /id="ver-btn"/.test(idxHtml) && /id="nav-more-btn"/.test(idxHtml));
+const tr2 = read('public/training.html');
+check('★ 媒體訓練：主管用 ?code= 進來永遠不畫導覽；後台密碼驗過才畫', /if \(!TRAINING_CODE && typeof MiaNav !== 'undefined'\) MiaNav\.render\(/.test(tr2) && (tr2.match(/MiaNav\.render\(/g) || []).length === 1);
+const geo = read('public/geo.html');
+const geoUnlock = (geo.match(/async function unlock\(\)\{[\s\S]*?\n\}/) || [''])[0];
+check('　 AI 能見度：只在管理員密碼驗過的 unlock 裡畫（同仁 ?code= 那條不畫）', /MiaNav\.render\(\{ role: 'admin', page: 'geo' \}\)/.test(geoUnlock) && (geo.match(/MiaNav\.render\(/g) || []).length === 1);
+check('　 記者名單健檢：管理員才畫', /if \(admin && typeof MiaNav !== 'undefined'\) MiaNav\.render\(/.test(read('public/media.html')));
+check('　 成效報告：分析資料讀到（密碼對）才畫', /getElementById\('report'\)\.style\.display='block';\n\s*if \(typeof MiaNav !== 'undefined'\) MiaNav\.render\(/.test(read('public/report.html')));
+check('　 列印（成效報告印 PDF）不印出側欄', /@media print\{#mia-shell,#mia-topbar,#mia-backdrop\{display:none!important\}/.test(navSrc));
+check('　 收合狀態記在自己的 localStorage 鍵，不跟版本歷程共用', Nav.OPEN_KEY === 'mia_nav_open' && !/mia_seen_version/.test(navSrc));
+check('　 目前所在那組一律展開；其他組照上次記的、沒記過就收著', Nav.isOpen('media', 'media', { media: false }) && !Nav.isOpen('business', 'media', {}) && Nav.isOpen('business', 'media', { business: true }));
+check('　 手機選單是對話框：Esc 關、Tab 不跑出去、關掉焦點回原處', /e\.key === 'Escape'/.test(navSrc) && /e\.key !== 'Tab'/.test(navSrc) && /sheetOpener\.focus\(\)/.test(navSrc) && /'aria-modal', 'true'/.test(navSrc));
+check('　 導覽不插 HTML（全部 createElement＋textContent）', !/innerHTML|insertAdjacentHTML/.test(navSrc));
 
 console.log(`\n批次 223：通過 ${pass}，失敗 ${fail}`);
 process.exit(fail ? 1 : 0);
