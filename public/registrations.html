@@ -178,6 +178,16 @@
     .ccards { grid-template-columns: 1fr; }
   }
   .staff-mode .admin-only { display: none !important; }
+  /* 實際出席（批次 227） */
+  .att-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 4px 14px; margin: 8px 0 4px; }
+  .att-list label { font-weight: 400; display: flex; gap: 8px; align-items: flex-start; font-size: .88rem; padding: 6px 4px; border-bottom: 1px solid var(--border); cursor: pointer; }
+  .att-list label input { margin-top: 3px; width: 18px; height: 18px; flex: none; }
+  .att-list .tag2 { font-size: .72rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; margin-left: 4px; white-space: nowrap; }
+  .att-walk { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
+  .att-walk .fld { margin: 0; flex: 1 1 160px; min-width: 0; }
+  .att-chip { display: inline-flex; gap: 6px; align-items: center; background: var(--primary-light); border-radius: 999px; padding: 3px 4px 3px 10px; margin: 0 6px 6px 0; font-size: .84rem; }
+  .att-chip button { border: 0; background: #fff; border-radius: 999px; width: 22px; height: 22px; cursor: pointer; line-height: 1; }
+  .sim-table td { padding: 6px 8px; vertical-align: top; }
   .sugg { position: relative; } .sugg-list { border: 1px solid #cbd5d1; border-radius: 8px; background: #fff; margin-top: 4px; max-height: 190px; overflow: auto; }
   .sugg-list button { display: block; width: 100%; text-align: left; border: 0; background: none; padding: 7px 10px; font: inherit; font-size: .85rem; cursor: pointer; } .sugg-list button:hover { background: #f0fdf9; }
 </style>
@@ -254,6 +264,8 @@
       </div>
     </div>
 
+    <div id="p-att" hidden></div>
+
     <div id="p-share" hidden></div>
 
     <div id="p-set" hidden></div>
@@ -263,6 +275,7 @@
   <section id="v-new" hidden>
     <a class="crumb" href="#/">← 所有活動</a>
     <div id="new-host"></div>
+    <div id="similar-host"></div>
   </section>
 </div>
 
@@ -379,8 +392,9 @@
 let PWD = '', STAFF = localStorage.getItem('itri_staff_key') || '', LIST = [], LINK_ALL = '', DATA = null, CUR = '', TAB = 'over', FSESS = '', editSessId = '', INCLUDE_TEST = false;
 let ROSTER_HIT = null, ROSTER_SEQ = 0, ROSTER_T = 0;
 let MENU = null, formMode = 'edit', sessMode = 'rows', routeSeq = 0, sessLineMap = [], optLineMap = [], LOADED_ID = '';
-const TABS = ['over', 'list', 'share', 'set'];
-const TAB_NAMES = { over: '總覽', list: '報名名單', share: '分享連結', set: '設定' };
+const TABS = ['over', 'list', 'att', 'share', 'set'];
+const TAB_NAMES = { over: '總覽', list: '報名名單', att: '實際出席', share: '分享連結', set: '設定' };
+let ATT = null, ATT_SESS = '', ATT_WALK = null, ATT_SEQ = 0, ATT_T = 0, SIM_SEQ = 0;
 const STATUS_LABEL = { open: '開放報名', draft: '草稿（測試中）', closed: '已截止' };
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -455,7 +469,7 @@ async function loadList() {
 }
 async function loadCamp() {
   DATA = await callJson('GET', 'reg_admin_list', { c: CUR, include_test: INCLUDE_TEST ? '1' : '' });
-  LOADED_ID = DATA.current;
+  LOADED_ID = DATA.current; ATT = null;
   LIST = DATA.campaigns; LINK_ALL = (DATA.links && DATA.links.all) || '';
 }
 
@@ -546,10 +560,13 @@ function renderCamp() {
       </div></div>`;
   $('c-banner').innerHTML = camp.status === 'draft'
     ? `<div class="tip warn" style="margin-bottom:14px">目前是<b>草稿</b>：只有拿到連結的人開得到，送出的報名會標成「測試」、不列入統計。測完請清除測試報名，再改成「開放報名」。<button class="btn outline small" style="margin-left:8px" onclick="clearTests()">清除測試報名（${DATA.stats.test}）</button></div>` : '';
-  $('tabs').innerHTML = TABS.map((t) => `<a href="#/c/${esc(CUR)}${t === 'over' ? '' : '/' + t}" class="${t === TAB ? 'on' : ''}">${TAB_NAMES[t]}${t === 'list' ? `<small>${DATA.stats.people}</small>` : ''}</a>`).join('');
+  const attOk = attAvailable(camp);
+  if (TAB === 'att' && !attOk) TAB = 'over';
+  $('tabs').innerHTML = TABS.filter((t) => t !== 'att' || attOk).map((t) => `<a href="#/c/${esc(CUR)}${t === 'over' ? '' : '/' + t}" class="${t === TAB ? 'on' : ''}">${TAB_NAMES[t]}${t === 'list' ? `<small>${DATA.stats.people}</small>` : ''}</a>`).join('');
   for (const t of TABS) $('p-' + t).hidden = t !== TAB;
-  if (TAB === 'over') { renderKpis(); renderBars(); }
+  if (TAB === 'over') { renderKpis(); renderBars(); if (attOk) withAtt(renderKpis); }
   else if (TAB === 'list') renderListTab();
+  else if (TAB === 'att') { $('p-att').innerHTML = '<div class="card muted">讀取中…</div>'; withAtt(renderAtt); }
   else if (TAB === 'share') renderShare(camp);
   else openForm(camp);
 }
@@ -563,7 +580,8 @@ function renderKpis() {
     ${s.out_of_roster == null ? '' : `<div class="kpi warn"><div class="n">${s.out_of_roster}</div><div class="l">記者名單外，需要確認</div></div>`}
     ${s.line_bound ? `<div class="kpi"><div class="n">${s.line_bound}</div><div class="l">已連結米亞 LINE</div></div>` : ''}
     ${opts}
-    ${s.cancelled ? `<div class="kpi"><div class="n">${s.cancelled}</div><div class="l">已取消</div></div>` : ''}`;
+    ${s.cancelled ? `<div class="kpi"><div class="n">${s.cancelled}</div><div class="l">已取消</div></div>` : ''}
+    ${ATT && ATT.campaign_id === CUR && ATT.recorded ? attKpis(true) : ''}`;
 }
 function renderBars() {
   const max = Math.max(1, ...DATA.per_session.map((p) => p.count));
@@ -629,6 +647,152 @@ function renderRegs() {
         ${g.status === 'active' ? `<button class="btn danger small" onclick="setStatus('${esc(g.reg_id)}','cancelled')">取消</button>` : `<button class="btn outline small" onclick="setStatus('${esc(g.reg_id)}','active')">恢復</button>`}
         <button class="btn danger small" onclick="setStatus('${esc(g.reg_id)}','deleted')" title="從名單移除（試算表裡那一列還在，標成 deleted）">刪除</button>
       </td></tr>`).join('');
+}
+
+/* 實際出席（批次 227）：活動當天起，勾選報名者有沒有來、補登沒報名但有來的人。伺服器也擋還沒到的場次 */
+const todayTW = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' });
+function attAvailable(camp) {
+  return !!camp && camp.status !== 'draft' && (DATA.sessions || []).some((s) => s.status !== 'cancelled' && s.date <= todayTW());
+}
+async function withAtt(fn) {
+  const my = ++ATT_SEQ, id = CUR;
+  try {
+    if (!ATT || ATT.campaign_id !== id) ATT = await callJson('GET', 'reg_admin_attendance', { c: id });
+    if (my === ATT_SEQ && CUR === id) fn();
+  } catch (e) { if (e.status === 401) return relock(); if (TAB === 'att') $('p-att').innerHTML = `<div class="card">讀不到出席資料：${esc(e.message)}</div>`; }
+}
+function attKpis(link) {
+  const s = ATT.stats;
+  const go = link ? ` style="cursor:pointer" onclick="nav('#/c/${esc(CUR)}/att')" title="到「實際出席」"` : '';
+  return `<div class="kpi"${go}><div class="n">${s.attended}</div><div class="l">實際出席${s.walkins ? `（含現場補登 ${s.walkins}）` : ''}</div></div>
+    <div class="kpi"${go}><div class="n">${s.rate == null ? '—' : s.rate + '%'}</div><div class="l">出席率（報名者有來的比例）</div></div>`;
+}
+function renderAtt() {
+  const sess = ATT.sessions;
+  if (!sess.some((x) => x.code === ATT_SESS)) ATT_SESS = (sess.find((x) => x.open && !x.recorded) || sess.find((x) => x.open) || sess[0] || {}).code || ''; // 先跳到還沒記的那一場
+  const cur = sess.find((x) => x.code === ATT_SESS);
+  const s = ATT.stats;
+  const list = cur ? cur.people.map((p) => `<label><input type="checkbox" data-reg="${esc(p.reg_id)}"${p.attended ? ' checked' : ''}${cur.open ? '' : ' disabled'} onchange="attCount()">
+      <span><b>${esc(p.name)}</b>・${esc(p.outlet)}${p.registered ? '' : '<span class="tag2" title="沒報這一場，但記了有來">未報此場</span>'}</span></label>`).join('') : '';
+  $('p-att').innerHTML = `
+    <div class="kpis">
+      <div class="kpi"><div class="n">${s.registered}</div><div class="l">報名人數</div></div>
+      ${attKpis(false)}
+    </div>
+    <div class="card">
+      <h2>記錄實際出席 <small>活動當天起可以記；存了之後還能再改</small></h2>
+      <div class="filters">
+        ${sess.length > 1 ? `<select id="att-sess" onchange="attSwitch(this.value)" aria-label="場次">${sess.map((x) => `<option value="${esc(x.code)}"${x.code === ATT_SESS ? ' selected' : ''}${x.open ? '' : ' disabled'}>${esc(x.code)} ${esc(x.dateLabel)} ${esc(x.title)}${x.open ? (x.recorded ? '・已記錄' : '') : '・還沒到'}</option>`).join('')}</select>` : `<b>${esc(cur.dateLabel)} ${esc(cur.title)}</b>`}
+        <span class="muted small" id="att-count"></span>
+        <span style="margin-left:auto;display:flex;gap:8px;flex-wrap:wrap">
+          ${cur && cur.people.length ? `<button class="btn outline small" onclick="attAll(true)">全部勾選</button><button class="btn outline small" onclick="attAll(false)">全部取消</button>` : ''}
+          <button class="btn small admin-only" onclick="exportAtt()">匯出出席名單</button>
+        </span>
+      </div>
+      ${cur && !cur.open ? `<div class="tip warn">這一場（${esc(cur.dateLabel)}）還沒到，活動當天起才能記。</div>` : ''}
+      ${cur && cur.people.length ? `<div class="att-list" id="att-list">${list}</div>` : '<p class="muted small">這一場沒有報名者。有人來的話，用下面的「沒報名但有來」補登。</p>'}
+      ${cur && cur.open ? `
+      <h3 style="margin:18px 0 6px;font-size:.98rem">沒報名但有來</h3>
+      <div>${cur.walkins.map((w) => `<span class="att-chip">${esc(w.name)}・${esc(w.outlet)}${w.in_roster ? ' ✓' : ''}<button type="button" title="補登錯了，移除" aria-label="移除 ${esc(w.name)}" onclick="attRemove('${esc(w.person_key)}')">✕</button></span>`).join('') || '<span class="muted small">還沒有補登的人。</span>'}</div>
+      <div class="att-walk" style="margin-top:8px">
+        <div class="fld sugg"><input type="text" id="w-name" maxlength="40" placeholder="姓名（可打名字查記者名單）" autocomplete="off" oninput="walkSuggest()" aria-label="補登姓名"><div class="sugg-list" id="w-sugg" hidden></div></div>
+        <div class="fld"><input type="text" id="w-outlet" maxlength="60" placeholder="媒體／單位" autocomplete="off" oninput="ATT_WALK=null" aria-label="補登媒體" onkeydown="if(event.key==='Enter')attAddWalk()"></div>
+        <button class="btn outline" onclick="attAddWalk()">＋ 補登並儲存</button>
+      </div>
+      <div class="help">有報名的人會自動對回報名名單；對得上記者名單的會帶出名單資料（✓）。</div>
+      <div class="actions" style="margin-top:14px"><button class="btn" id="att-save" onclick="attSave()">儲存出席</button></div>` : ''}
+    </div>
+    <p class="muted small">出席率＝報名者裡實際有來的比例（現場補登的人另計，不算進出席率）。測試報名不列入。</p>`;
+  attCount();
+}
+function attCount() {
+  const el = $('att-count'); if (!el) return;
+  const boxes = [...document.querySelectorAll('#att-list input[data-reg]')];
+  el.textContent = boxes.length ? `已勾 ${boxes.filter((b) => b.checked).length}／${boxes.length}` : '';
+}
+function attAll(on) { document.querySelectorAll('#att-list input[data-reg]:not(:disabled)').forEach((b) => { b.checked = on; }); attCount(); }
+function attMarks() { return [...document.querySelectorAll('#att-list input[data-reg]:not(:disabled)')].map((b) => ({ reg_id: b.dataset.reg, attended: b.checked })); }
+function attDirty() {
+  const cur = ATT && ATT.sessions.find((x) => x.code === ATT_SESS);
+  if (!cur) return false;
+  const was = new Map(cur.people.map((p) => [p.reg_id, p.attended]));
+  return attMarks().some((m) => was.get(m.reg_id) !== m.attended);
+}
+function attSwitch(code) {
+  if (attDirty() && !confirm('這一場的勾選還沒儲存，確定要切換場次嗎？')) { $('att-sess').value = ATT_SESS; return; }
+  ATT_SESS = code; renderAtt();
+}
+async function attPost(extra, okMsg) {
+  const btn = $('att-save'); if (btn) btn.disabled = true;
+  try {
+    const r = await callJson('POST', 'reg_admin_attendance_save', { c: CUR, session: ATT_SESS, marks: attMarks(), ...extra });
+    ATT = null;
+    toast(r.merged ? `${okMsg}（${r.merged} 位其實有報名，已記成報名者出席）` : okMsg);
+    withAtt(renderAtt);
+    return true;
+  } catch (e) { if (e.status === 401) relock(); else alert(e.message); return false; }
+  finally { if (btn) btn.disabled = false; }
+}
+function attSave() { return attPost({}, '出席已儲存'); }
+async function attAddWalk() {
+  const name = $('w-name').value.trim(), outlet = $('w-outlet').value.trim();
+  if (!name || !outlet) return alert('補登要填姓名與媒體');
+  const w = { name, outlet };
+  if (ATT_WALK && ATT_WALK.name === name && ATT_WALK.outlet === outlet) { w.roster_id = ATT_WALK.id; w.email = ATT_WALK.email; }
+  ATT_WALK = null;
+  await attPost({ walkins: [w] }, `已補登 ${name}`);
+}
+function attRemove(key) {
+  if (!confirm('移除這位補登的人？（勾選的變動也會一起儲存）')) return;
+  attPost({ remove: [key] }, '已移除');
+}
+function walkSuggest() {
+  ATT_WALK = null; clearTimeout(ATT_T);
+  const q = $('w-name').value.trim();
+  if (!q) { $('w-sugg').hidden = true; return; }
+  const my = ++ROSTER_SEQ;
+  ATT_T = setTimeout(async () => {
+    try {
+      const r = await callJson('GET', 'reg_admin_roster_search', { q });
+      if (my !== ROSTER_SEQ || !$('w-sugg')) return;
+      const box = $('w-sugg');
+      box.innerHTML = r.matches.map((m, i) => `<button type="button" onclick="pickWalk(${i})">${esc(m.name)}・${esc(m.outlet)}</button>`).join('');
+      box._m = r.matches; box.hidden = !r.matches.length;
+    } catch (e) { /* 查名單失敗不擋補登 */ }
+  }, 250);
+}
+function pickWalk(i) {
+  const m = $('w-sugg')._m[i]; if (!m) return;
+  $('w-name').value = m.name; $('w-outlet').value = m.outlet; ATT_WALK = m; $('w-sugg').hidden = true;
+}
+async function exportAtt() {
+  try {
+    const res = await call('GET', 'reg_export_attendance', { c: CUR });
+    if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error || '匯出失敗');
+    const blob = await res.blob();
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `實際出席_${CUR}_${todayTW()}.csv`;
+    document.body.appendChild(a); a.click(); a.remove();
+  } catch (e) { alert(e.message); }
+}
+
+/* 新增活動時：上次類似活動實際出席過的媒體（只供排邀請名單參考，不會自動加任何人） */
+async function loadSimilar() {
+  const host = $('similar-host'); if (!host) return;
+  if (formMode !== 'new') { host.innerHTML = ''; return; }
+  const title = $('e-title').value.trim();
+  if (title.length < 2) { host.innerHTML = ''; return; }
+  const my = ++SIM_SEQ;
+  try {
+    const r = await callJson('GET', 'reg_admin_similar_attendees', { title, audience: $('e-audience').value });
+    if (my !== SIM_SEQ) return;
+    if (!r.people.length) { host.innerHTML = `<div class="card"><h2>上次類似活動出席過的媒體</h2><p class="muted small">還找不到名稱相近、而且記過實際出席的活動。活動辦完後在「實際出席」記一下，下次就會出現在這裡。</p></div>`; return; }
+    host.innerHTML = `<div class="card"><h2>上次類似活動出席過的媒體 <small>依「${esc(title)}」比對，供排邀請名單參考</small></h2>
+      <p class="muted small">比對到：${r.similar.map((x) => `${esc(x.title)}${x.date ? `（${esc(x.date)}）` : ''}`).join('、')}</p>
+      <table class="sim-table"><thead><tr><th>姓名</th><th>媒體／單位</th><th>出席次數</th></tr></thead><tbody>
+      ${r.people.map((p) => `<tr><td><b>${esc(p.name)}</b></td><td>${esc(p.outlet)}</td><td title="${esc(p.events.join('、'))}">${p.times}</td></tr>`).join('')}</tbody></table></div>`;
+  } catch (e) { if (my === SIM_SEQ) host.innerHTML = ''; }
 }
 
 /* 分享連結 */
@@ -964,7 +1128,11 @@ function openForm(camp, copyId) {
   $('f-cancel').href = isNew ? '#/' : `#/c/${CUR}`;
   $('f-note').textContent = isNew ? '' : `上次更新：${(c.updated_at || '').replace('T', ' ').replace('+08:00', '').slice(0, 16)}`;
   if (isNew) $('e-title').focus();
+  $('similar-host').innerHTML = '';
+  if (isNew && c.title) loadSimilar();
 }
+$('e-title').addEventListener('change', loadSimilar);
+$('e-audience').addEventListener('change', loadSimilar);
 
 // 報名對象（批次 118）：企業場一定要有個資告知才能開放，報名頁會多一個「我已閱讀並同意」的勾選。
 // 伺服器端也擋（lib/registration.js adminSaveCampaign()），這裡只是讓承辦人一看就知道。

@@ -150,7 +150,7 @@ console.log('\n── 三、後台頁面：清單 → 單場（總覽／名單�
   const script = html.slice(html.lastIndexOf('<script>'), html.lastIndexOf('</script>'));
   check('標題與標頭是「活動報名」', /<title>活動報名/.test(html) && /<h1><a href="#\/">📝 活動報名<\/a><\/h1>/.test(html));
   check('★ 首頁是所有活動的清單（summary），不是只看一場', /id="v-list"/.test(html) && /summary: '1'/.test(script) && /function campCard\(/.test(script));
-  check('★ 單場有四個分頁，網址用 hash 路由（重新整理、上一頁都回得來）', /const TABS = \['over', 'list', 'share', 'set'\]/.test(script) && /#\/c\//.test(script) && /hashchange/.test(script));
+  check('★ 單場有五個分頁（批次 227 加「實際出席」），網址用 hash 路由（重新整理、上一頁都回得來）', /const TABS = \['over', 'list', 'att', 'share', 'set'\]/.test(script) && /#\/c\//.test(script) && /hashchange/.test(script));
   check('新增活動不再預填眺望：沒有範例場次、沒有 IEK 網址、沒有寫死的活動代碼', !/iekweb2|SAMPLE|tw2027|眺望～/.test(script) && /function blankCampaign\(/.test(script));
   check('可以複製既有活動當範本（#/new?copy=）', /#\/new\?copy=/.test(html) && /copyId/.test(script));
   check('★ 設定表單的參照在載入時就抓住（被搬走後不能再用 id 去找）', /const FORM_CARD = \$\('form-card'\)/.test(script) && !/\$\('form-card'\)/.test(script.replace("const FORM_CARD = $('form-card')", '')));
