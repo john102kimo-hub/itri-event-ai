@@ -32,6 +32,11 @@ try {
   await send('Page.enable');
   await send('Page.navigate', { url });
   await sleep(+wait);
+  // ADMIN_PWD=pw：用「後台管理員密碼」登入（假資料伺服器的假密碼），再重新載入
+  if (process.env.ADMIN_PWD) {
+    await send('Runtime.evaluate', { expression: `document.getElementById('pwd').value=${JSON.stringify(process.env.ADMIN_PWD)};document.getElementById('pwd-go').click()` });
+    await sleep(+wait);
+  }
   const { result } = await send('Runtime.evaluate', { expression: 'document.documentElement.scrollHeight', returnByValue: true });
   const h = Math.min(4000, result.result.value || 900);
   await send('Emulation.setDeviceMetricsOverride', { width: +width, height: h, deviceScaleFactor: 1, mobile: true });

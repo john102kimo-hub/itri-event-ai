@@ -125,6 +125,7 @@
 </main>
 <div id="toast"></div>
 
+<script src="/admin-nav.js"></script>
 <script src="/b2b-overview.js"></script>
 <script>
 'use strict';
@@ -192,7 +193,17 @@ async function boot() {
   TABS = [['inbox', '洽案管理'], ['clients', '客戶名單'], ...(ME.admin ? [['pages', '客戶專屬問答'], ['members', '成員'], ['settings', '設定'], ['audit', '稽核紀錄']] : [])];
   $('tabs').innerHTML = TABS.map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('');
   $('tabs').onclick = (e) => { const t = e.target.closest('button'); if (t) go(t.dataset.t); };
-  window.addEventListener('hashchange', () => { const t = tabFromHash(location.hash); if (t && t !== TAB) go(t); });
+  // 共用側欄（批次 223 的 /admin-nav.js）：驗證成功後才畫。後台密碼進來的＝管理員那套；個人連結進來的＝只有業務區
+  if (typeof MiaNav !== 'undefined' && !MiaNav.state) {
+    MiaNav.onLogout = logout;
+    MiaNav.render({ role: store.get('itri_b2b_key') ? 'sales' : 'admin', page: NAV_PAGE[START_TAB || 'inbox'] || '' });
+    $('to-admin').hidden = true; // 側欄已經能回活動後台
+  }
+  // 側欄連到 /b2b#t=clients：同一頁只會觸發 hashchange，要讀得懂 #t=
+  window.addEventListener('hashchange', () => {
+    const t = tabFromHash(new URLSearchParams(location.hash.slice(1)).get('t') || location.hash);
+    if (t && t !== TAB) go(t);
+  });
   await go(START_TAB || 'inbox');
   if (OPEN_Q) openInquiry(OPEN_Q);
   else if (OPEN_C) openClient(OPEN_C);
@@ -201,13 +212,17 @@ function showLogin(msg) {
   $('main').hidden = true; $('login').hidden = false; $('login-err').textContent = msg || '';
 }
 $('pwd-go').onclick = () => { const p = $('pwd').value.trim(); if (!p) return; store.del('itri_b2b_key'); store.set('itri_pwd', p); boot(); };
-$('logout').onclick = () => { store.del('itri_b2b_key'); store.del('itri_pwd'); location.reload(); };
+function logout() { store.del('itri_b2b_key'); store.del('itri_pwd'); location.replace(location.pathname); }
+$('logout').onclick = logout;
+// 分頁 → 共用側欄的項目代號（成員、設定、稽核紀錄只在這頁的分頁列，側欄不亮任何一項）
+const NAV_PAGE = { inbox: 'b2b-inbox', clients: 'b2b-clients', pages: 'b2b-pages' };
 
 async function go(tab) {
   if (!TABS.some(([k]) => k === tab)) tab = 'inbox'; // 業務窗口打開 #pages 之類的錨點：回洽案管理
   TAB = tab;
   history.replaceState(null, '', `${location.pathname}#${tab}`);
   [...$('tabs').children].forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
+  if (typeof MiaNav !== 'undefined' && MiaNav.state) MiaNav.setActive(NAV_PAGE[tab] || '');
   $('view').innerHTML = '<div class="card muted">載入中…</div>';
   try {
     if (tab === 'inbox') await renderInbox();

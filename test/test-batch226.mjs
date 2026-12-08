@@ -208,6 +208,14 @@ console.log('\n── 八、畫面 ──');
   check('★ 會談紀錄表單沒有檔案上傳', !/type="file"[^>]*(audio|錄音)|accept="audio/.test(html) && /recording_place/.test(block));
   check('　 名片照片先縮到 1600px 再上傳', /1600 \/ Math\.max/.test(html));
   check('　 外部來的字（公司、姓名、筆記）都過 esc() 或 textContent', !/\$\{(c|n|p)\.(name|body|company|title|email|attendees)\}/.test(block));
+  // 整合：共用側欄（批次 223 的 /admin-nav.js）
+  const bootFn = html.slice(html.indexOf('async function boot()'), html.indexOf('function showLogin'));
+  check('★ 共用側欄：b2b_me 驗過才畫；個人連結＝sales、後台密碼＝admin；登出清個人連結',
+    html.includes('<script src="/admin-nav.js"></script>') && bootFn.indexOf('MiaNav.render') > bootFn.indexOf("call('GET', 'b2b_me')")
+    && bootFn.includes("role: store.get('itri_b2b_key') ? 'sales' : 'admin'") && bootFn.includes('MiaNav.onLogout = logout')
+    && html.includes("function logout() { store.del('itri_b2b_key')"));
+  check('　 側欄連到 /b2b#t=clients：同一頁的 hashchange 讀得懂 #t=，切分頁時更新側欄',
+    bootFn.includes("new URLSearchParams(location.hash.slice(1)).get('t')") && html.includes('MiaNav.setActive(NAV_PAGE[tab]'));
   check('★ 洽案詳情有相關資料提醒（b2b_related）', /call\('GET', 'b2b_related'/.test(html));
 }
 
