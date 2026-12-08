@@ -53,6 +53,10 @@
       "destination": "/geo.html"
     },
     {
+      "source": "/rules",
+      "destination": "/rules.html"
+    },
+    {
       "source": "/t/:id",
       "destination": "/api/event-page?_r=go&k=t&n=:id"
     },
