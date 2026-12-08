@@ -123,7 +123,7 @@ console.log('\n── 三、b2b_pages：全部企業場（只有管理員）─�
 
 console.log('\n── 四、畫面與結構 ──');
 {
-  check('/b2b：標題、頁首都叫「企業洽案管理」，管理員多一個「客戶專屬頁」分頁', /<title>企業洽案管理<\/title>/.test(b2bHtml) && /<h1>企業洽案管理<\/h1>/.test(b2bHtml) && /ME\.admin \? \[\['pages', '客戶專屬頁'\]/.test(b2bHtml) && /call\('GET', 'b2b_pages'\)/.test(b2bHtml));
+  check('/b2b：標題、頁首都叫「企業洽案管理」，管理員多一個「客戶專屬問答」分頁（批次 225 前叫客戶專屬頁）', /<title>企業洽案管理<\/title>/.test(b2bHtml) && /<h1>企業洽案管理<\/h1>/.test(b2bHtml) && /ME\.admin \? \[\['pages', '客戶專屬問答'\]/.test(b2bHtml) && /call\('GET', 'b2b_pages'\)/.test(b2bHtml));
   check('　 「客戶專屬頁」分頁的編輯、開啟頁面開新分頁（編輯碼就是憑證，不靠後台登入）', /href="\$\{esc\(p\.edit_url\)\}" target="_blank"/.test(b2bHtml) && /href="\$\{esc\(p\.page_url\)\}" target="_blank"/.test(b2bHtml));
   const visible = ['public/index.html', 'public/b2b.html', 'public/edit.html', 'public/registrations.html', 'lib/b2b-api.js', 'lib/b2b-line.js'].map((f) => [f, read(f).replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => /業發處/.test(l) && !/^\s*(\/\/|\/\*|\*|<!--)/.test(l) && !/(\/\/|<!--).*業發處/.test(l))]).filter(([, ls]) => ls.length);
   check('★ 使用者看得到的文字不再叫「業發處」（註解與紀錄不算）', visible.length === 0, JSON.stringify(visible).slice(0, 400));

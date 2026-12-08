@@ -51,10 +51,11 @@ console.log('\n── 一、收件匣摘要 ──');
   check('　 建一筆示範洽詢', made.ok, JSON.stringify(made));
   r = await get('b2b_list');
   const q = r.body.inquiries?.[0] || {};
-  const keys = ['id', 'created_at', 'status', 'company', 'topic', 'source', 'owner', 'owner_name', 'due_at', 'overdue', 'updated_at', 'first_contact_at'];
-  check('★ 摘要欄位白名單：只多 updated_at、first_contact_at', Object.keys(q).join() === keys.join(), Object.keys(q));
+  // 批次 225 再多 need_brief（需求一句話，聯絡方式遮掉）與 page_event_id；聯絡人、職稱、Email、電話仍然不在清單
+  const keys = ['id', 'created_at', 'status', 'company', 'topic', 'source', 'owner', 'owner_name', 'due_at', 'overdue', 'updated_at', 'first_contact_at', 'need_brief', 'page_event_id'];
+  check('★ 摘要欄位白名單：只多 updated_at、first_contact_at（批次 225 再多 need_brief、page_event_id）', Object.keys(q).join() === keys.join(), Object.keys(q));
   const dump = JSON.stringify(r.body);
-  check('★ 摘要沒有聯絡人、職稱、Email、電話、需求', !['聯絡人甲', '經理', 'demo@example.com', '0900000000', '機密需求內容'].some((x) => dump.includes(x)), dump);
+  check('★ 摘要沒有聯絡人、職稱、Email、電話（需求只有 need_brief 那一句，批次 225）', !['聯絡人甲', '經理', 'demo@example.com', '0900000000'].some((x) => dump.includes(x)) && q.need_brief === '機密需求內容', dump);
   check('　 看清單不寫稽核（只有看單筆才寫）', !(S.books?.B2B?.b2b_audit || []).some((row) => row.includes('view')));
 }
 
@@ -115,10 +116,11 @@ console.log('\n── 三、公司名稱分組 ──');
 console.log('\n── 四、畫面 ──');
 {
   const html = read('public/b2b.html');
-  check('★ 多兩個分頁，收件匣仍是第一個與預設', /\[\['inbox', '收件匣'\], \['overview', '總覽'\], \['vendors', '廠商名單'\]/.test(html) && /await go\('inbox'\);/.test(html));
-  check('　 逾期可以篩選', html.includes('<option value="overdue">逾期</option>') && html.includes("FILTER === 'overdue' ? q.overdue"));
-  const block = html.slice(html.indexOf('/* ── 總覽與廠商名單'), html.indexOf('/* ── 成員（管理員）'));
-  check('★ 兩個新分頁只呼叫 b2b_list', block.length > 500 && [...block.matchAll(/call\('(?:GET|POST)', '(\w+)'/g)].every((m) => m[1] === 'b2b_list'));
+  // 批次 225：總覽併進洽案管理（原收件匣），廠商名單改叫客戶名單；洽案管理仍是第一個與預設
+  check('★ 洽案管理是第一個與預設分頁，客戶名單第二', /TABS = \[\['inbox', '洽案管理'\], \['clients', '客戶名單'\]/.test(html) && /await go\(START_TAB \|\| 'inbox'\);/.test(html));
+  check('　 逾期可以篩選', html.includes('<option value="overdue">已過期限</option>') && html.includes("FILTER === 'overdue' ? q.overdue"));
+  const block = html.slice(html.indexOf('/* ── 客戶名單'), html.indexOf('/* ── 成員（管理員）'));
+  check('★ 客戶名單只呼叫 b2b_list', block.length > 500 && [...block.matchAll(/call\('(?:GET|POST)', '(\w+)'/g)].every((m) => m[1] === 'b2b_list'));
   check('　 單筆只在人點了之後才開（openFromList 只掛在點擊事件）', !/for \(|forEach\(\(q\) => openInquiry/.test(block));
 }
 

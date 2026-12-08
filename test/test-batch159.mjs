@@ -132,7 +132,8 @@ console.log('\n── 四、頁面與結構 ──');
   const html = read('public/b2b.html');
   check('★ 收件匣有「＋ 新增洽案」，業務窗口與管理員都看得到（不限管理員）', /id="new-q"[^>]*>＋ 新增洽案</.test(html) && /\$\('new-q'\)\.onclick = \(\) => openNewInquiry\(\)/.test(html) && !/ME\.admin[^\n]{0,80}new-q/.test(html));
   check('　 表單：公司、聯絡人、職稱、技術領域、Email、電話、需求、狀態；管理員多「承辦人」；一定要勾對方同意', ['nq-company', 'nq-name', 'nq-title', 'nq-topic', 'nq-email', 'nq-phone', 'nq-need', 'nq-status', 'nq-ok'].every((i) => html.includes(`id="${i}"`)) && /\$\{ME\.admin \? `<div><label class="f" for="nq-owner">/.test(html) && /contact_ok: \$\('nq-ok'\)\.checked/.test(html));
-  check('★ 空收件匣的使用說明：兩個來源（廠商填、自己新增）、回覆期限、綁定 LINE、建專屬頁；有洽詢就不佔位', /function startGuide\(\)/.test(html) && /廠商自己填洽詢單/.test(html) && /您自己新增/.test(html) && /回覆期限/.test(html) && /\$\{INBOX\.length \? '' : startGuide\(\)\}/.test(html));
+  // 批次 225 把說明縮成三步：綁 LINE（附客戶填表網址）、照下一步做（含自己新增）、客戶名單；沒有洽案才攤開，有洽案收在最下面
+  check('★ 空收件匣的使用說明（三步）：綁定 LINE、客戶填表網址、照下一步做、自己新增、客戶名單；有洽詢就收起來', /function startGuide\(open\)/.test(html) && /綁定 LINE 通知/.test(html) && /\/inquiry<\/code>/.test(html) && /下一步/.test(html) && /＋ 新增洽案/.test(html) && /客戶名單/.test(html) && /\$\{INBOX\.length \? '' : startGuide\(true\)\}/.test(html));
   check('　 空收件匣的那行字不再只丟一個網址，改成指路', !/還沒有洽詢。廠商的洽詢單網址/.test(html) && /看下面的說明，或直接按右上角「＋ 新增洽案」/.test(html));
   check('　 Email 是空的（只有電話的洽案）不產生壞掉的 mailto 連結', /\$\{q\.email \? `<a href="mailto:/.test(html));
   check('　 表單裡伺服器給的文字（技術領域選項、承辦人名）都過 esc()', /<option value="\$\{esc\(t\)\}">/.test(html) && /<option value="\$\{esc\(m\.id\)\}">\$\{esc\(m\.name\)\}/.test(html));

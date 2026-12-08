@@ -68,6 +68,24 @@
   .stat span { color: var(--muted); font-size: .82rem; }
   .stat.late b { color: var(--danger); }
   .vd-sub td { background: #f9fafb; }
+  /* 洽案管理的卡片（批次 225）：一眼看到公司、需求一句話、承辦、期限、下一步 */
+  .qlist { display: grid; gap: 8px; margin-top: 10px; }
+  .qcard { border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; background: #fff; cursor: pointer; }
+  .qcard:hover, .qcard:focus { border-color: var(--primary); outline: none; }
+  .qcard .qtop { display: flex; gap: 8px; align-items: baseline; }
+  .qcard .co { font-size: 1rem; flex: 1; overflow-wrap: anywhere; }
+  .qcard .need { margin: 2px 0; overflow-wrap: anywhere; }
+  .qcard .qfoot { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 6px; }
+  .qcard .qfoot .btn { margin-left: auto; }
+  .due { font-size: .82rem; color: var(--muted); }
+  .due.late { color: #92400e; background: #fffbeb; border-radius: 6px; padding: 1px 8px; }
+  .chips { display: flex; gap: 6px; flex-wrap: wrap; }
+  .chip { font: inherit; font-size: .85rem; border: 1px solid var(--border); background: #fff; border-radius: 999px; padding: 4px 12px; cursor: pointer; }
+  .chip b { margin-left: 4px; }
+  .chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .chip.late b { color: #92400e; } .chip.late.on b { color: #fff; }
+  .next-box { background: var(--primary-light); border-radius: 10px; padding: 10px 12px; margin-top: 10px; font-size: .9rem; }
+  .next-box .row { margin-top: 8px; }
   .sources { margin: 4px 0 0 20px; font-size: .85rem; overflow-wrap: anywhere; }
   @media (max-width: 640px) { .stats { grid-template-columns: repeat(2, 1fr); } }
 </style>
@@ -123,12 +141,19 @@ function toast(t) { const e = $('toast'); e.textContent = t; e.classList.add('sh
 
 // 個人連結的代碼放在 # 後面：讀出來記住（見上面的 store），馬上從網址列拿掉（不留在瀏覽紀錄與螢幕截圖裡）。
 // ?openExternalBrowser=1 是給 LINE 看的（lib/b2b.js memberLink()），一起拿掉。
+// 分頁錨點（批次 225，跟共用側欄對齊）：#inbox 洽案管理、#clients 客戶名單、#pages 客戶專屬問答…
+// 舊的 #overview（總覽，已併進洽案管理）、#vendors（廠商名單）照樣認得。#k=、#q= 先讀走再換成分頁錨點。
+const TAB_ALIAS = { overview: 'inbox', vendors: 'clients' };
+const tabFromHash = (h) => { const t = String(h || '').replace(/^#/, ''); return /^[a-z]+$/.test(t) ? (TAB_ALIAS[t] || t) : ''; };
 const hash = new URLSearchParams(location.hash.slice(1));
 if (hash.get('k')) { store.set(KEY, hash.get('k')); hash.delete('k'); }
 const OPEN_Q = hash.get('q') || '';
+// #k=…&t=clients：個人連結直接開到某個分頁（走查截圖、側欄連結用）
+const START_TAB = OPEN_Q ? 'inbox' : tabFromHash(hash.get('t') || location.hash);
 history.replaceState(null, '', location.pathname);
 
-let ME = null, TAB = 'inbox', FILTER = 'open', INBOX = [];
+let ME = null, TAB = 'inbox', FILTER = 'open', INBOX = [], TABS = [];
+const O = B2BOverview;
 function headers() {
   const h = { 'Content-Type': 'application/json' };
   const key = store.get('itri_b2b_key');
@@ -156,10 +181,12 @@ async function boot() {
   $('me').textContent = `${ME.me.name}（${ME.roles[ME.me.role] || ME.me.role}${ME.me.unit ? '・' + ME.me.unit : ''}）`;
   const lb = $('line-bind');
   if (ME.me.line_bind_url && !ME.me.line_bound) { lb.hidden = false; lb.onclick = openLineBind; }
-  const tabs = [['inbox', '收件匣'], ['overview', '總覽'], ['vendors', '廠商名單'], ...(ME.admin ? [['pages', '客戶專屬頁'], ['members', '成員'], ['settings', '設定'], ['audit', '稽核紀錄']] : [])];
-  $('tabs').innerHTML = tabs.map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('');
+  // 業務窗口只有前兩個；客戶專屬問答（全部企業場）、成員、設定、稽核只有管理員（權限在伺服器，這裡只是不顯示）
+  TABS = [['inbox', '洽案管理'], ['clients', '客戶名單'], ...(ME.admin ? [['pages', '客戶專屬問答'], ['members', '成員'], ['settings', '設定'], ['audit', '稽核紀錄']] : [])];
+  $('tabs').innerHTML = TABS.map(([k, t]) => `<button data-t="${k}">${t}</button>`).join('');
   $('tabs').onclick = (e) => { const t = e.target.closest('button'); if (t) go(t.dataset.t); };
-  await go('inbox');
+  window.addEventListener('hashchange', () => { const t = tabFromHash(location.hash); if (t && t !== TAB) go(t); });
+  await go(START_TAB || 'inbox');
   if (OPEN_Q) openInquiry(OPEN_Q);
 }
 function showLogin(msg) {
@@ -169,13 +196,14 @@ $('pwd-go').onclick = () => { const p = $('pwd').value.trim(); if (!p) return; s
 $('logout').onclick = () => { store.del('itri_b2b_key'); store.del('itri_pwd'); location.reload(); };
 
 async function go(tab) {
+  if (!TABS.some(([k]) => k === tab)) tab = 'inbox'; // 業務窗口打開 #pages 之類的錨點：回洽案管理
   TAB = tab;
+  history.replaceState(null, '', `${location.pathname}#${tab}`);
   [...$('tabs').children].forEach((b) => b.classList.toggle('on', b.dataset.t === tab));
   $('view').innerHTML = '<div class="card muted">載入中…</div>';
   try {
     if (tab === 'inbox') await renderInbox();
-    if (tab === 'overview') await renderOverview();
-    if (tab === 'vendors') await renderVendors();
+    if (tab === 'clients') await renderClients();
     if (tab === 'pages') await renderPages();
     if (tab === 'members') await renderMembers();
     if (tab === 'settings') await renderSettings();
@@ -220,16 +248,16 @@ async function openLineBind() {
 
 /* ── 同仁自己新增洽案（批次 159）──────────────────────────
    洽案不一定是廠商自己上網填的：展場拿到名片、電話詢問、拜訪客戶，同仁可以自己建。 */
-function startGuide() {
-  return `<div class="card" id="guide" style="background:#f0fdf4;border-color:#bbf7d0">
-    <h2 style="font-size:1rem;margin-bottom:6px">第一次使用？先看這裡</h2>
-    <p class="small" style="margin-bottom:6px">這裡是<b>分給您的合作洽詢</b>。洽案有兩個來源：</p>
-    <ol class="small" style="margin:0 0 8px 18px;line-height:1.7">
-      <li><b>廠商自己填洽詢單</b>：系統依技術領域自動分給負責的同仁，有新洽詢會通知您（先按右上角「綁定 LINE 通知」才收得到）。廠商填表的網址：<code>${esc(location.origin)}/inquiry</code>（可放名片、簡報最後一頁）。</li>
-      <li><b>您自己新增</b>：展場拿到名片、電話詢問、拜訪客戶，按「<b>＋ 新增洽案</b>」，填對方資料就好，約 1 分鐘。</li>
-    </ol>
-    <p class="small">每筆洽案都有<b>回覆期限</b>，聯繫之後記得把狀態改成「已聯繫」；談到要做專屬網頁給客戶，打開那筆按「建立客戶專屬頁」。</p>
-  </div>`;
+// 第一次使用的說明（批次 225 縮成三步）：沒有洽案時直接攤開，有洽案時收在最下面
+function startGuide(open) {
+  const body = `<ol class="small" style="margin:6px 0 0 18px;line-height:1.8">
+      <li>按右上角「<b>綁定 LINE 通知</b>」，有新洽詢米亞會通知您（客戶填表的網址：<code>${esc(location.origin)}/inquiry</code>）。</li>
+      <li>打開一筆洽案，照上面的「<b>下一步</b>」按鈕做：聯繫 → 提案 → 成案。自己接觸到的客戶按「<b>＋ 新增洽案</b>」。</li>
+      <li>談完的客戶都在「<b>客戶名單</b>」，同一家公司的洽案會排在一起。</li>
+    </ol>`;
+  return open
+    ? `<div class="card" id="guide" style="background:#f0fdf4;border-color:#bbf7d0"><h2 style="font-size:1rem">第一次使用？三個步驟</h2>${body}</div>`
+    : `<details class="card small" id="guide"><summary style="cursor:pointer">怎麼用？三個步驟</summary>${body}</details>`;
 }
 async function openNewInquiry() {
   const host = $('detail') || $('view');
@@ -276,9 +304,9 @@ async function openNewInquiry() {
   };
 }
 
-/* ── 收件匣 ─────────────────────────────────────────── */
+/* ── 洽案管理（原收件匣）─────────────────────────────────────────── */
 const OPEN_SET = new Set(['new', 'contacted', 'proposing']);
-// 首次設定引導（批次 156）：管理員進來，廠商還送不出表單就在收件匣最上面說清楚缺什麼，並給一鍵開通。
+// 首次設定引導（批次 156）：管理員進來，廠商還送不出表單就在洽案管理最上面說清楚缺什麼，並給一鍵開通。
 // 只補「缺的」，不覆蓋已經填好的個資告知；個資告知用範本起頭，仍提醒正式對外前要請法務確認。
 async function setupCard() {
   if (!ME.admin) return '';
@@ -308,40 +336,61 @@ async function setupGo() {
   toast('已開通，廠商現在可以填洽詢單了');
   renderInbox();
 }
+// 洽案管理（批次 225，原「收件匣」＋「總覽」）：上面四個數字就是篩選，下面每筆一張卡——公司、需求一句話、
+// 承辦、期限、下一步。只讀 b2b_list 的摘要；要看聯絡方式一樣得點開單筆（b2b_get，會記稽核）。
+const statusPill = (s) => `<span class="pill ${s === 'new' ? 'new' : s === 'won' ? 'won' : ''}">${esc(O.statusText(s))}</span>`;
+function inquiryCard(q) {
+  const due = O.dueHint(q), next = O.nextStep(q);
+  return `<div class="qcard" data-id="${esc(q.id)}" tabindex="0">
+    <div class="qtop"><b class="co">${esc(q.company || '（未填公司名稱）')}</b>${statusPill(q.status)}</div>
+    <div class="need">${esc(q.need_brief || q.topic || '（沒有寫需求）')}</div>
+    <div class="muted small">${q.topic ? esc(q.topic) + '・' : ''}承辦：${q.owner_name ? esc(q.owner_name) : '<b>還沒分派</b>'}・${esc(O.sourceText(q.source))}・${esc(day(q.created_at))}</div>
+    <div class="qfoot">${due ? `<span class="due${due.late ? ' late' : ''}">${esc(due.text)}</span>` : ''}
+      ${next ? `<button type="button" class="btn small${q.status === 'won' ? ' outline' : ''}" data-next="${esc(q.id)}">${esc(next.label)}</button>` : ''}</div>
+  </div>`;
+}
+function inboxFilter(q) {
+  return FILTER === 'all' || (FILTER === 'open' ? OPEN_SET.has(q.status) : FILTER === 'overdue' ? q.overdue : q.status === FILTER);
+}
 async function renderInbox() {
   INBOX = (await call('GET', 'b2b_list')).inquiries;
   const setup = await setupCard().catch(() => '');
-  const rows = INBOX.filter((q) => FILTER === 'all' || (FILTER === 'open' ? OPEN_SET.has(q.status) : FILTER === 'overdue' ? q.overdue : q.status === FILTER));
-  const late = INBOX.filter((q) => q.overdue).length;
+  const rows = INBOX.filter(inboxFilter);
+  const c = O.counts(INBOX), r = O.responseBuckets(INBOX);
   const push = ME.push && ME.push.exhausted
-    ? `<div class="card small" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412">本月用米亞推播的 LINE 通知已達上限（${ME.push.used}／${ME.push.limit} 則），新洽詢與期限提醒暫停推播，請直接看收件匣。上限在「設定」可以調整——這個額度跟記者那邊共用，請不要調太高。</div>` : '';
+    ? `<div class="card small" style="background:#fff7ed;border-color:#fed7aa;color:#9a3412">本月用米亞推播的 LINE 通知已達上限（${ME.push.used}／${ME.push.limit} 則），新洽詢與期限提醒暫停推播，請直接看洽案管理。上限在「設定」可以調整——這個額度跟記者那邊共用，請不要調太高。</div>` : '';
+  const chip = (f, label, n, cls) => `<button type="button" class="chip ${cls || ''}${FILTER === f ? ' on' : ''}" data-filter="${f}">${label}<b>${n}</b></button>`;
   $('view').innerHTML = `${push}${setup}
     <div class="card">
       <div class="row">
-        <select id="flt" style="width:auto">
-          <option value="open">處理中</option><option value="overdue">逾期</option><option value="all">全部</option>
-          ${Object.entries(ME.statuses).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('')}
-        </select>
-        <button class="btn small" id="new-q" type="button" style="margin-left:auto">＋ 新增洽案</button>
-        <span class="muted small">${rows.length} 筆${late ? `・<b style="color:var(--danger)">${late} 筆過期未聯繫</b>` : ''}</span>
+        <h2 style="font-size:1rem;flex:1">${ME.admin ? '全部洽案' : '我承辦的洽案'}</h2>
+        <button class="btn small" id="new-q" type="button">＋ 新增洽案</button>
       </div>
-      <table style="margin-top:8px"><thead><tr><th>編號</th><th>公司</th><th class="hide">領域</th><th>承辦</th><th>期限</th><th>狀態</th></tr></thead>
-      <tbody>${rows.map((q) => `<tr class="click" data-id="${esc(q.id)}">
-        <td><code>${esc(q.id)}</code><br><span class="muted small">${esc(day(q.created_at))}</span></td>
-        <td>${esc(q.company)}<br><span class="muted small">${esc(q.source)}</span></td>
-        <td class="hide">${esc(q.topic || '—')}</td>
-        <td>${q.owner_name ? esc(q.owner_name) : '<span class="pill late">未分派</span>'}</td>
-        <td>${esc(day(q.due_at))}${q.overdue ? '<br><span class="pill late">過期</span>' : ''}</td>
-        <td><span class="pill ${q.status === 'new' ? 'new' : q.status === 'won' ? 'won' : ''}">${esc(ME.statuses[q.status] || q.status)}</span></td></tr>`).join('')
-        || `<tr><td colspan="6" class="muted">${INBOX.length ? '沒有符合的洽詢' : '目前還沒有洽詢——看下面的說明，或直接按右上角「＋ 新增洽案」。'}</td></tr>`}</tbody></table>
+      <div class="chips" style="margin-top:8px">${chip('new', '等你聯繫', c.waiting)}${chip('overdue', '已過期限', c.overdue, c.overdue ? 'late' : '')}${chip('proposing', '提案中', c.proposing)}${chip('won', '成案', c.won)}</div>
+      <div class="row" style="margin-top:8px">
+        <label class="muted small" for="flt">顯示</label>
+        <select id="flt" style="width:auto">
+          <option value="open">還在處理的</option><option value="overdue">已過期限</option><option value="all">全部</option>
+          ${Object.keys(ME.statuses).map((k) => `<option value="${k}">${esc(O.statusText(k))}</option>`).join('')}
+        </select>
+        <span class="muted small">${rows.length} 筆</span>
+      </div>
+      <div class="qlist" id="qlist">${rows.map(inquiryCard).join('')
+        || `<p class="muted small">${INBOX.length ? '這個篩選沒有洽案，換一個看看。' : '目前還沒有洽詢——看下面的說明，或直接按右上角「＋ 新增洽案」。'}</p>`}</div>
     </div>
-    ${INBOX.length ? '' : startGuide()}
-    <div id="detail"></div>`;
+    ${INBOX.length ? '' : startGuide(true)}
+    <div id="detail"></div>
+    ${INBOX.length ? `<details class="card small" id="speed"><summary style="cursor:pointer">回覆速度：第一次聯繫花了幾個工作天</summary>
+      ${r.total ? `<table style="margin-top:8px"><tbody><tr><td>2 個工作天內</td><td>${r.fast}</td></tr><tr><td>3–5 個工作天</td><td>${r.mid}</td></tr><tr><td>超過 5 個工作天</td><td>${r.slow}</td></tr></tbody></table>` : '<p class="muted" style="margin-top:6px">還沒有可以計算的洽詢。</p>'}
+      <p class="muted" style="margin-top:6px">只算已聯繫、提案中、成案的洽詢（${r.total} 筆）；工作天＝週一到週五，不扣國定假日；同仁補登「建立時就已聯繫」的不算。</p></details>${startGuide(false)}` : ''}`;
   $('new-q').onclick = () => openNewInquiry();
   if ($('setup-go')) $('setup-go').onclick = async () => { try { await setupGo(); } catch (e) { toast(e.message); } };
   $('flt').value = FILTER;
   $('flt').onchange = (e) => { FILTER = e.target.value; renderInbox(); };
-  $('view').querySelector('tbody').onclick = (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) openInquiry(tr.dataset.id); };
+  $('view').querySelectorAll('[data-filter]').forEach((b) => { b.onclick = () => { FILTER = FILTER === b.dataset.filter ? 'open' : b.dataset.filter; renderInbox(); }; });
+  const list = $('qlist');
+  list.onclick = (e) => { const card = e.target.closest('.qcard[data-id]'); if (card) openInquiry(card.dataset.id); };
+  list.onkeydown = (e) => { const card = e.target.closest('.qcard[data-id]'); if (card && e.key === 'Enter') openInquiry(card.dataset.id); };
 }
 // 電話連結（批次 124）：電話是客戶自己填的自由文字（「02-2737-1234 分機 567」），以前原文整串塞進 tel:——
 // 中文與空白撥號程式認不得，「#567」還會被當成網址的片段吃掉。只取號碼；分機用逗號（接通後停一下再按），
@@ -350,43 +399,57 @@ function phoneHref(raw) {
   const m = String(raw || '').match(/(\+?\d[\d\s()-]{6,}\d)(?:\s*(?:分機|轉|#|ext\.?)\s*(\d{1,6}))?/i);
   return m ? 'tel:' + m[1].replace(/[^\d+]/g, '') + (m[2] ? ',' + m[2] : '') : '';
 }
+// 每個狀態該做什麼（批次 225）。按鈕要改成的狀態在 /b2b-overview.js nextStep()
+const NEXT_HINT = {
+  new: '打電話或寫信給客戶（聯絡方式在下面）。聯繫後按「已聯繫，記下結果」，談了什麼可以先寫在備註。',
+  contacted: '談出合作方向、要寫提案了，就按「開始提案」。',
+  proposing: '客戶確定合作就按「成案了」；沒成的話，在下面把狀態改成「已結案（沒成）」再儲存。',
+  won: '恭喜成案。這家客戶的所有洽案都在「客戶名單」。'
+};
 async function openInquiry(id) {
   let q;
   try { q = (await call('GET', 'b2b_get', { id })).inquiry; }
   catch (e) { toast(e.message); return; }
   const host = $('detail') || $('view');
+  const due = O.dueHint(q), next = O.nextStep(q);
   host.innerHTML = `
     <div class="card" id="q-card">
       <div class="row"><h2 style="font-size:1.05rem;flex:1">${esc(q.company)} <code class="muted small">${esc(q.id)}</code></h2>
-        ${q.overdue ? '<span class="pill late">過期未聯繫</span>' : ''}</div>
+        ${statusPill(q.status)}</div>
+      ${next ? `<div class="next-box" id="q-next"><b>下一步：</b>${esc(NEXT_HINT[q.status] || '')}
+        ${due ? `<div class="due${due.late ? ' late' : ''}" style="display:inline-block;margin-top:6px">${esc(due.text)}</div>` : ''}
+        ${next.to ? `<div class="row"><button type="button" class="btn" id="q-next-go">${esc(next.action)}</button><span class="muted small">下面「備註」有寫的話會一起存。</span></div>` : ''}</div>` : ''}
       <dl class="kv" style="margin-top:8px">
         <dt>聯絡人</dt><dd>${esc(q.name)}${q.title ? '・' + esc(q.title) : ''}</dd>
         <dt>Email</dt><dd>${q.email ? `<a href="mailto:${esc(q.email)}">${esc(q.email)}</a>` : '—'}</dd>
         <dt>電話</dt><dd>${q.phone ? (phoneHref(q.phone) ? `<a href="${esc(phoneHref(q.phone))}">${esc(q.phone)}</a>` : esc(q.phone)) : '—'}</dd>
         <dt>技術領域</dt><dd>${esc(q.topic || '—')}</dd>
         <dt>需求</dt><dd>${esc(q.need)}</dd>
-        <dt>來源</dt><dd>${esc(q.source)}・${esc(when(q.created_at))}</dd>
+        <dt>來源</dt><dd>${esc(O.sourceText(q.source))}・${esc(when(q.created_at))}</dd>
         <dt>聯繫期限</dt><dd>${esc(when(q.due_at))}${q.first_contact_at ? `（首次聯繫 ${esc(when(q.first_contact_at))}）` : ''}</dd>
         <dt>個資同意</dt><dd>${esc(when(q.consent_at))}</dd>
       </dl>
       ${q.notes ? `<div class="notes">${esc(q.notes)}</div>` : ''}
-      <div class="page-box" id="q-page"><span class="muted small">檢查客戶專屬頁…</span></div>
+      <div class="page-box" id="q-page"><span class="muted small">檢查客戶專屬問答頁…</span></div>
       ${q.status === 'spam' ? '' : '<div class="page-box" id="q-intel"></div>'}
       <div class="grid2">
-        <div><label class="f" for="q-status">狀態</label><select id="q-status">${Object.entries(ME.statuses).map(([k, v]) => `<option value="${k}"${k === q.status ? ' selected' : ''}>${esc(v)}</option>`).join('')}</select></div>
+        <div><label class="f" for="q-status">狀態</label><select id="q-status">${Object.keys(ME.statuses).map((k) => `<option value="${k}"${k === q.status ? ' selected' : ''}>${esc(O.statusText(k))}</option>`).join('')}</select></div>
         <div><label class="f" for="q-owner">承辦人（改派會通知新的承辦人）</label><select id="q-owner"><option value="">未分派</option>${ME.members.map((m) => `<option value="${esc(m.id)}"${m.id === q.owner ? ' selected' : ''}>${esc(m.name)}${m.unit ? '（' + esc(m.unit) + '）' : ''}</option>`).join('')}</select></div>
       </div>
       <label class="f" for="q-note">加備註（聯繫結果、下一步）</label><textarea id="q-note"></textarea>
       <div class="row" style="margin-top:10px"><button class="btn" id="q-save">儲存</button><span class="muted small">每次修改都會記在稽核紀錄</span></div>
     </div>`;
-  $('q-save').onclick = async () => {
-    $('q-save').disabled = true;
+  const save = async (btn, status) => {
+    btn.disabled = true;
     try {
-      await call('POST', 'b2b_update', { id: q.id, status: $('q-status').value, owner: $('q-owner').value, note: $('q-note').value });
-      toast('已儲存');
+      await call('POST', 'b2b_update', { id: q.id, status, owner: $('q-owner').value, note: $('q-note').value });
+      toast(status !== q.status ? `已改成「${O.statusText(status)}」` : '已儲存');
       if (TAB === 'inbox') { await renderInbox(); openInquiry(q.id); }
-    } catch (e) { toast(e.message); $('q-save').disabled = false; }
+    } catch (e) { toast(e.message); btn.disabled = false; }
   };
+  $('q-save').onclick = () => save($('q-save'), $('q-status').value);
+  // 下一步的主要按鈕：一鍵改到下一個狀態（存的仍是原本的狀態代號）
+  if ($('q-next-go')) $('q-next-go').onclick = () => save($('q-next-go'), next.to);
   loadPageBox(q);
   intelBox(q);
   $('q-card').scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -433,12 +496,12 @@ function pageBoxRender(box, q, p) {
   box.replaceChildren();
   const el = (tag, props, ...kids) => { const n = document.createElement(tag); for (const [k, v] of Object.entries(props || {})) { if (k === 'class') n.className = v; else n.setAttribute(k, v); } n.append(...kids.flat().filter((c) => c != null)); return n; };
   if (!p || !p.exists) {
-    const b = el('button', { class: 'btn outline', type: 'button' }, '建立客戶專屬頁');
-    box.append(el('div', { class: 'muted small', style: 'margin-bottom:8px' }, '為這家客戶開一個專屬網頁：客戶看的活動頁（含 AI 技術說明），加一條給同仁的編輯連結——同仁在編輯頁補內容、發布，不用進後台。只會帶公司名稱，聯絡人與需求內容不會進活動頁。'), b);
+    const b = el('button', { class: 'btn outline', type: 'button' }, '建立客戶專屬問答頁');
+    box.append(el('div', { class: 'muted small', style: 'margin-bottom:8px' }, '為這家客戶開一個專屬問答頁：客戶看的網頁（米亞會依頁面內容回答客戶的技術問題），加一條給同仁的編輯連結——同仁在編輯頁補內容、發布，不用進後台。只會帶公司名稱，聯絡人與需求內容不會進活動頁。'), b);
     b.onclick = async () => {
       b.disabled = true; b.textContent = '建立中…';
       try { pageBoxRender(box, q, await call('POST', 'b2b_customer_page', { id: q.id, create: true })); toast('已建立專屬頁（草稿）'); }
-      catch (e) { toast(e.message); b.disabled = false; b.textContent = '建立客戶專屬頁'; }
+      catch (e) { toast(e.message); b.disabled = false; b.textContent = '建立客戶專屬問答頁'; }
     };
     return;
   }
@@ -450,7 +513,7 @@ function pageBoxRender(box, q, p) {
     return [el('div', { class: 'lab' }, label), code, el('div', { class: 'acts' }, copy, open)];
   };
   box.append(
-    el('div', {}, el('b', {}, '客戶專屬頁'), ' ', el('span', { class: 'pill' + (p.status === 'draft' ? ' new' : ' won') }, p.status === 'draft' ? '草稿' : '已發布')),
+    el('div', {}, el('b', {}, '客戶專屬問答頁'), ' ', el('span', { class: 'pill' + (p.status === 'draft' ? ' new' : ' won') }, p.status === 'draft' ? '草稿' : '已發布')),
     ...row('活動頁（給客戶）', p.page_url),
     ...row('編輯連結（給同仁，不用密碼）', p.edit_url));
   if (p.status === 'draft') box.append(el('div', { class: 'muted small', style: 'margin-top:8px' }, '客戶現在還打不開：請同仁在編輯頁補完日期、地點、聯絡窗口和內容，按「發布」之後客戶才看得到。'));
@@ -469,8 +532,8 @@ const PAGE_STATUS = { draft: '未發布（客戶打不開）', active: '已發�
 async function renderPages() {
   const { pages } = await call('GET', 'b2b_pages');
   $('view').innerHTML = `<div class="card">
-    <h2 style="font-size:1rem;margin-bottom:6px">客戶專屬頁與企業場</h2>
-    <p class="muted small">這裡列出全部的企業場，記者會與一般活動在 /admin 的「活動管理」。新的專屬頁請從收件匣的洽詢單一鍵建立；點「編輯」可以補技術介紹、技轉與合作規範、目前進度，並決定要不要對客戶發布。</p>
+    <h2 style="font-size:1rem;margin-bottom:6px">客戶專屬問答頁</h2>
+    <p class="muted small">這裡列出全部給企業客戶的頁面（客戶專屬問答、企業說明會、客戶參訪），記者會與一般活動在 /admin 的「活動管理」。新的請從「洽案管理」打開一筆洽案，一鍵建立；點「編輯」可以補技術介紹、技轉與合作規範、目前進度，並決定要不要對客戶發布。</p>
     <table style="margin-top:8px"><thead><tr><th>頁面</th><th>狀態</th><th class="hide">洽詢單</th><th></th></tr></thead>
     <tbody>${pages.map((p) => `<tr${p.status === 'archived' ? ' style="opacity:.55"' : ''}>
       <td>${esc(p.name)}<br><span class="muted small">${esc(p.type)}${p.contact ? '・窗口：' + esc(p.contact) : ''}</span></td>
@@ -478,57 +541,35 @@ async function renderPages() {
       <td class="hide small">${p.inquiry_id ? `<a href="#" data-q="${esc(p.inquiry_id)}">${esc(p.company || p.inquiry_id)}</a>` : '<span class="muted">（後台直接建立）</span>'}</td>
       <td style="white-space:nowrap"><a class="btn small" href="${esc(p.edit_url)}" target="_blank" rel="noopener" style="text-decoration:none">編輯</a>
         <a class="btn outline small" href="${esc(p.page_url)}" target="_blank" rel="noopener" style="text-decoration:none">開啟頁面</a></td></tr>`).join('')
-      || '<tr><td colspan="4" class="muted">還沒有企業場。到收件匣打開一筆洽詢單，按「建立客戶專屬頁」。</td></tr>'}</tbody></table>
+      || '<tr><td colspan="4" class="muted">還沒有客戶專屬問答頁。到「洽案管理」打開一筆洽案，按「建立客戶專屬問答頁」。</td></tr>'}</tbody></table>
   </div>`;
   $('view').querySelectorAll('a[data-q]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); go('inbox').then(() => openInquiry(a.dataset.q)); }; });
 }
 
-/* ── 總覽與廠商名單（批次 217）──────────────────────
+/* ── 客戶名單（批次 225，原「廠商名單」，批次 217）──────────────────────
    只讀 b2b_list 的摘要（公司、狀態、期限、承辦），算法在 /b2b-overview.js。要看聯絡方式一樣得點開單筆。 */
 const openFromList = (id) => go('inbox').then(() => openInquiry(id));
-const statusPill = (s) => `<span class="pill ${s === 'new' ? 'new' : s === 'won' ? 'won' : ''}">${esc(ME.statuses[s] || s)}</span>`;
 const scopeNote = () => (ME.admin ? '全部洽案' : '我承辦的洽案');
 
-async function renderOverview() {
+async function renderClients() {
   INBOX = (await call('GET', 'b2b_list')).inquiries;
-  const O = B2BOverview;
-  const c = O.counts(INBOX), todo = O.todo(INBOX), r = O.responseBuckets(INBOX);
-  const stat = (filter, label, n, cls) => `<button type="button" class="stat ${cls || ''}" data-filter="${filter}"><b>${n}</b><span>${label}</span></button>`;
-  $('view').innerHTML = `
-    <p class="muted small" style="margin-bottom:8px">${scopeNote()}，共 ${INBOX.length} 筆。點數字看清單。</p>
-    <div class="stats">${stat('new', '待聯繫', c.waiting)}${stat('overdue', '逾期未聯繫', c.overdue, c.overdue ? 'late' : '')}${stat('proposing', '提案中', c.proposing)}${stat('won', '目前成案', c.won)}</div>
-    <div class="card"><h2 style="font-size:1rem">待聯繫（期限近的在前）</h2>
-      <table style="margin-top:8px"><thead><tr><th>公司</th><th class="hide">承辦</th><th>期限</th></tr></thead>
-      <tbody id="ov-todo">${todo.slice(0, 10).map((q) => `<tr class="click" data-id="${esc(q.id)}"><td>${esc(q.company)}<br><span class="muted small">${esc(q.id)}</span></td><td class="hide">${esc(q.owner_name || '未分派')}</td><td>${esc(day(q.due_at))}${q.overdue ? ' <span class="pill late">過期</span>' : ''}</td></tr>`).join('') || '<tr><td colspan="3" class="muted">沒有待聯繫的洽詢</td></tr>'}</tbody></table>
-      ${todo.length > 10 ? `<p class="muted small">另有 ${todo.length - 10} 筆，到收件匣看。</p>` : ''}</div>
-    <div class="card"><h2 style="font-size:1rem">各狀態件數</h2>
-      <table style="margin-top:8px"><tbody>${Object.entries(ME.statuses).map(([k, v]) => `<tr><td>${esc(v)}</td><td>${INBOX.filter((q) => q.status === k).length}</td></tr>`).join('')}</tbody></table></div>
-    <div class="card"><h2 style="font-size:1rem">首次聯繫花了幾個工作天</h2>
-      ${r.total ? `<table style="margin-top:8px"><tbody><tr><td>2 個工作天內</td><td>${r.fast}</td></tr><tr><td>3–5 個工作天</td><td>${r.mid}</td></tr><tr><td>超過 5 個工作天</td><td>${r.slow}</td></tr></tbody></table>` : '<p class="muted small" style="margin-top:6px">還沒有可以計算的洽詢。</p>'}
-      <p class="muted small" style="margin-top:6px">只算已聯繫、提案中、成案的洽詢（${r.total} 筆）；工作天＝週一到週五，不扣國定假日；同仁補登「建立時就已聯繫」的不算。</p></div>`;
-  $('view').querySelectorAll('[data-filter]').forEach((b) => { b.onclick = () => { FILTER = b.dataset.filter; go('inbox'); }; });
-  $('ov-todo').onclick = (e) => { const tr = e.target.closest('tr[data-id]'); if (tr) openFromList(tr.dataset.id); };
-}
-
-async function renderVendors() {
-  INBOX = (await call('GET', 'b2b_list')).inquiries;
-  const all = B2BOverview.vendors(INBOX);
+  const all = O.vendors(INBOX);
   const spam = INBOX.filter((q) => q.status === 'spam').length;
   $('view').innerHTML = `<div class="card">
     <div class="row"><input type="text" id="vd-q" placeholder="搜尋公司名稱" aria-label="搜尋公司名稱" style="max-width:280px"><span class="muted small" id="vd-count" style="margin-left:auto"></span></div>
-    <p class="muted small" style="margin-top:6px">${scopeNote()}，一家公司一列（名稱寫法相近的併在一起，原本的寫法列在下面）。${spam ? `標為無效的 ${spam} 筆不列入。` : ''}</p>
+    <p class="muted small" style="margin-top:6px">${scopeNote()}，一家公司一列（名稱寫法相近的併在一起，原本的寫法列在下面）。點公司看它的每一筆洽案。${spam ? `標為「不是真的洽詢」的 ${spam} 筆不列入。` : ''}</p>
     <table style="margin-top:8px"><thead><tr><th>公司</th><th>洽案</th><th>最新狀態</th><th class="hide">最近更新</th><th class="hide">承辦</th></tr></thead><tbody id="vd-body"></tbody></table></div>`;
   const draw = () => {
-    const rows = B2BOverview.searchVendors(all, $('vd-q').value);
+    const rows = O.searchVendors(all, $('vd-q').value);
     $('vd-count').textContent = `${rows.length} 家`;
-    $('vd-body').innerHTML = rows.map((v, i) => `<tr class="click" data-i="${i}" tabindex="0"><td>${esc(v.name)}${v.aliases.length ? `<br><span class="muted small">另有寫法：${v.aliases.map(esc).join('、')}</span>` : ''}</td>
-      <td>${v.total}${v.open ? `<br><span class="muted small">未結 ${v.open}</span>` : ''}</td><td>${statusPill(v.latest)}</td><td class="hide">${esc(day(v.updated))}</td><td class="hide">${esc(v.owners.join('、') || '未分派')}</td></tr>`).join('')
+    $('vd-body').innerHTML = rows.map((v, i) => `<tr class="click" data-i="${i}" tabindex="0"><td><b>${esc(v.name)}</b>${v.aliases.length ? `<br><span class="muted small">另有寫法：${v.aliases.map(esc).join('、')}</span>` : ''}</td>
+      <td>${v.total} 筆${v.open ? `<br><span class="muted small">還在處理 ${v.open}</span>` : ''}</td><td>${statusPill(v.latest)}</td><td class="hide">${esc(day(v.updated))}</td><td class="hide">${esc(v.owners.join('、') || '還沒分派')}</td></tr>`).join('')
       || '<tr><td colspan="5" class="muted">沒有符合的公司</td></tr>';
     const toggle = (tr) => {
       if (tr.nextElementSibling?.classList.contains('vd-sub')) { tr.nextElementSibling.remove(); return; }
       const sub = document.createElement('tr');
       sub.className = 'vd-sub';
-      sub.innerHTML = `<td colspan="5">${rows[+tr.dataset.i].items.map((q) => `<div class="row" style="padding:4px 0"><a href="#" data-q="${esc(q.id)}">${esc(q.id)}</a><span class="muted small">${esc(day(q.created_at))}・${esc(q.topic || '—')}</span>${statusPill(q.status)}</div>`).join('')}</td>`;
+      sub.innerHTML = `<td colspan="5">${rows[+tr.dataset.i].items.map((q) => `<div class="row" style="padding:4px 0"><a href="#" data-q="${esc(q.id)}">${esc(q.need_brief || q.topic || q.id)}</a><span class="muted small">${esc(day(q.created_at))}・${esc(O.sourceText(q.source))}</span>${statusPill(q.status)}</div>`).join('')}</td>`;
       sub.querySelectorAll('a[data-q]').forEach((a) => { a.onclick = (e) => { e.preventDefault(); openFromList(a.dataset.q); }; });
       tr.after(sub);
     };
@@ -606,7 +647,7 @@ async function renderSettings() {
   $('view').innerHTML = `
     <div class="card">
       <h2 style="font-size:1rem">洽詢單（必要的 3 項）</h2>
-      <p class="muted small">這三項設好，廠商就能填洽詢單、洽詢也有人負責。第一次設定可以直接回收件匣按「一鍵開通」。</p>
+      <p class="muted small">這三項設好，廠商就能填洽詢單、洽詢也有人負責。第一次設定可以直接回「洽案管理」按「一鍵開通」。</p>
       <label class="f">① 線上收件</label><select id="s-open"><option value="1">收件中</option><option value="0">暫停</option></select>
       <label class="f">② 個資告知（必填，沒填洽詢單不會收件）</label><textarea id="s-privacy" style="min-height:140px">${esc(s.privacy)}</textarea>
       <div class="row" style="margin-top:6px"><button class="btn outline small" id="s-tpl">套用範本</button><span class="muted small">範本只是起點，正式對外前請院內法務確認文字。</span></div>
@@ -616,7 +657,7 @@ async function renderSettings() {
         <label class="f">幾個工作天內要聯繫（逾期每天提醒）</label><input type="number" id="s-sla" min="1" max="10" value="${esc(s.sla_days)}">
         <label class="f">每月最多用米亞推幾則 LINE 通知（0＝不推播；這個額度跟記者那邊共用，請不要調太高）</label>
         <input type="number" id="s-push" min="0" max="1000" value="${esc(s.line_push_limit)}">
-        <div class="muted small">本月（${esc(push.month)}）已用 ${push.used}／${push.limit} 則。用完就不推，洽詢照樣進收件匣。</div>
+        <div class="muted small">本月（${esc(push.month)}）已用 ${push.used}／${push.limit} 則。用完就不推，洽詢照樣進洽案管理。</div>
         <label class="f">洽詢單上的「技術領域」選項（一行一個；不填就只有「其他」）</label><textarea id="s-topics">${esc(s.topics)}</textarea>
       </details>
       <div class="row" style="margin-top:12px"><button class="btn" id="s-save">儲存設定</button></div>
@@ -634,7 +675,7 @@ async function renderSettings() {
 }
 
 /* ── 稽核紀錄（管理員）─────────────────────────────── */
-const ACTION_LABEL = { create: '同仁新增洽案', create_page: '建客戶專屬頁', view_page: '查看專屬頁連結', list_pages: '列出全部企業場', submit: '新洽詢', view: '查看', update: '修改', member_create: '新增成員', member_update: '修改成員', member_reset_link: '重發連結', line_bind: '綁定 LINE', settings: '改設定', sla_remind: '期限提醒', notify_skipped: '通知沒推（額度用完）' };
+const ACTION_LABEL = { create: '同仁新增洽案', create_page: '建客戶專屬問答頁', view_page: '查看專屬頁連結', list_pages: '列出全部企業場', submit: '新洽詢', view: '查看', update: '修改', member_create: '新增成員', member_update: '修改成員', member_reset_link: '重發連結', line_bind: '綁定 LINE', settings: '改設定', sla_remind: '期限提醒', notify_skipped: '通知沒推（額度用完）' };
 async function renderAudit() {
   const [{ audit }, { members }] = await Promise.all([call('GET', 'b2b_audit'), call('GET', 'b2b_members')]);
   const nameOf = (id) => (id === 'public' ? '洽詢單' : id === 'system' ? '排程' : id === 'admin' ? '系統管理員' : (members.find((m) => m.id === id)?.name || id));
