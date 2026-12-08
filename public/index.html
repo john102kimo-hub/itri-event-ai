@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="robots" content="noindex,nofollow">
 <title>工研院活動溝通 AI 平台</title>
+<link rel="stylesheet" href="/rules-view.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.3.0/dist/tabler-icons.min.css" integrity="sha384-ir0fR0HzKEQ1x1XwqY5+0wIbrIgY45nvWPjIQy7+rjcwW7L0cHDytvEHKS3tIxBZ" crossorigin="anonymous">
 <style>
 :root {
@@ -123,6 +124,13 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); min-
 .nav-label { padding: 14px 20px 4px; font-size: 0.7rem; letter-spacing: 1px; color: rgba(255,255,255,0.38); }
 .nav-label.sep { margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
 .sidebar-bottom { margin-top: auto; padding: 16px 20px; border-top: 1px solid rgba(255,255,255,0.08); }
+/* 批次 223（方向三）：分組的項目往內縮一格、看得出屬於哪一組；電腦版不配圖示（圖示只給手機底部選單） */
+#sidebar { overflow-y: auto; }
+#sidebar a.nav-item { text-decoration: none; }
+#mia-nav-groups .nav-item { padding: 10px 20px 10px 32px; }
+#mia-nav-footer .nav-item { padding: 10px 0; }
+#sidebar .mn-ico { display: none; }
+#sidebar .nav-item:focus-visible, #sidebar .mn-group-btn:focus-visible { outline: 2px solid #fff; outline-offset: -2px; }
 .logout-btn {
   display: flex; align-items: center; gap: 8px;
   font-size: 0.82rem; color: rgba(255,255,255,0.5);
@@ -533,6 +541,10 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
   #sidebar { justify-content: space-around; }
   #sidebar .nav-item.nav-secondary, #sidebar .nav-label, #sidebar .sidebar-bottom { display: none; }
   #sidebar .nav-more-btn { display: flex; }
+  /* 手機：分組外框不佔位、收合不作用，常駐的三個項目直接排進底部選單 */
+  #mia-nav-groups, #sidebar .mn-group, #sidebar .mn-list, #sidebar .mn-group.collapsed .mn-list { display: contents; }
+  #sidebar .mn-ico { display: inline-block; font-size: 20px; }
+  #mia-nav-groups .nav-item { padding: 8px 4px; }
   #sidebar .nav-item { flex: 1 1 0; min-width: 0; padding: 8px 4px; }
   /* 問答表在手機上變成一則一張卡片：原本橫向捲動，問題欄在畫面外 */
   .qa-table thead { display: none; }
@@ -593,39 +605,15 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
         <span id="ver-label"></span><span class="ver-dot" aria-hidden="true"></span>
       </button>
     </div>
-    <!-- 批次 157：左欄 9 項整理成 7 項、分三區。成效報告改成「問答與成效」頁右上角的按鈕（報告是從問答資料做出來的）；
-         邀訪窗口分工與記者名單健檢合成「記者與邀訪」；企業洽案獨立在最下面（企業場也不再列在活動管理）。
-         連到別的頁面的項目都要同分頁開：管理員密碼放在這個分頁的 sessionStorage，新分頁不保證帶得過去。 -->
-    <div class="nav-label">活動</div>
-    <button class="nav-item active" data-view="events" onclick="showView('events')">
-      <i class="ti ti-calendar-event"></i> 活動管理
-    </button>
-    <a class="nav-item nav-secondary" href="/registrations" style="text-decoration:none;color:rgba(255,255,255,0.7)">
-      <i class="ti ti-ticket"></i> 活動報名
-    </a>
-    <a class="nav-item nav-secondary" href="/training" style="text-decoration:none;color:rgba(255,255,255,0.7)">
-      <i class="ti ti-microphone"></i> 彙整媒體訓練
-    </a>
-    <div class="nav-label">記者</div>
-    <button class="nav-item nav-secondary" data-view="contacts" onclick="showView('contacts')">
-      <i class="ti ti-address-book"></i> 記者與邀訪
-    </button>
-    <div class="nav-label">數據</div>
-    <button class="nav-item" data-view="analytics" onclick="showView('analytics')">
-      <i class="ti ti-chart-bar"></i> 問答與成效
-    </button>
-    <a class="nav-item" href="/geo" style="text-decoration:none;color:rgba(255,255,255,0.7)">
-      <i class="ti ti-radar"></i> AI 能見度
-    </a>
-    <div class="nav-label sep">企業</div>
-    <a class="nav-item nav-secondary" href="/b2b" style="text-decoration:none;color:rgba(255,255,255,0.7)">
-      <i class="ti ti-briefcase"></i> 企業洽案管理
-    </a>
+    <!-- 批次 223（方向三）：依對象分三組（媒體／業務／廠商與一般民眾）、可收合，資料在 /admin-nav.js，登入後才畫。
+         連到別的頁面的項目都同分頁開：管理員密碼放在這個分頁的 sessionStorage，新分頁不保證帶得過去。 -->
+    <nav id="mia-nav-groups" aria-label="後台導覽"></nav>
     <!-- 手機才出現：把電腦版側邊欄多出來的項目收在這裡（批次 104） -->
     <button class="nav-item nav-more-btn" id="nav-more-btn" onclick="openNavMore(this)" aria-haspopup="true">
       <i class="ti ti-dots"></i> 更多<span class="ver-dot" aria-hidden="true"></span>
     </button>
     <div class="sidebar-bottom">
+      <div id="mia-nav-footer"></div>
       <button class="logout-btn" onclick="logout()">
         <i class="ti ti-logout"></i> 登出
       </button>
@@ -745,6 +733,17 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
     </div>
 
     <!-- 全域技術窗口分工（跨活動，不綁定特定場次）-->
+    <!-- 通則規範／AI 憲法（批次 223，唯讀） -->
+    <div id="view-rules" style="display:none">
+      <div class="topbar">
+        <div>
+          <p class="rv-crumb" id="rules-crumb"></p>
+          <h1 id="rules-title">通則規範</h1>
+        </div>
+      </div>
+      <div class="content"><div class="rv-page" id="rules-body" aria-live="polite"></div></div>
+    </div>
+
     <div id="view-contacts" style="display:none">
       <div class="topbar">
         <h1><i class="ti ti-address-book" style="color:var(--primary)"></i> 記者與邀訪</h1>
@@ -1082,6 +1081,8 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
 <!-- Toast -->
 <div id="toast" role="status" aria-live="polite"></div>
 
+<script src="/admin-nav.js"></script>
+<script src="/rules-view.js"></script>
 <script>
 let state = { password: '', events: [], bizEvents: [], analytics: null };
 
@@ -1107,6 +1108,7 @@ async function login() {
     sessionStorage.setItem('itri_pwd', pwd);
     document.getElementById('login-screen').style.display = 'none';
     document.getElementById('app').style.display = 'block';
+    enterNav();
     loadAll();
   } catch(e) {
     // 網路錯誤（Vercel 冷啟動、訊號差）不能直接放行——之前這裡會讓任何輸入都當成密碼存進
@@ -1142,6 +1144,7 @@ if (savedPwd) {
   state.password = savedPwd;
   document.getElementById('login-screen').style.display = 'none';
   document.getElementById('app').style.display = 'block';
+  enterNav();
   loadAll();
 }
 
@@ -1218,19 +1221,57 @@ loadChangelog();
 // 用 data-view 屬性比對，不用陣列位置——之前用「第 N 個 .nav-item」對應「第 N 個視圖名稱」，
 // 側邊欄一旦插入新項目（例如行事曆）順序就會全部錯位，改成屬性比對就不怕再加項目。
 function showView(name) {
-  ['events','analytics','contacts'].forEach(v => {
-    document.getElementById(`view-${v}`).style.display = v === name ? 'block' : 'none';
+  // 批次 223：網址 #後面只認導覽清單裡的畫面（白名單），其他一律回活動管理
+  const views = (window.MiaNav && MiaNav.VIEWS) || ['events', 'analytics', 'contacts'];
+  if (!views.includes(name)) name = 'events';
+  const box = (name === 'constitution' || name.startsWith('rules-')) ? 'rules' : name;
+  ['events','analytics','contacts','rules'].forEach(v => {
+    document.getElementById(`view-${v}`).style.display = v === box ? 'block' : 'none';
   });
   document.querySelectorAll('.nav-item[data-view]').forEach(el => {
     el.classList.toggle('active', el.dataset.view === name);
   });
-  // 手機：「邀訪窗口分工」收在「更多」裡，它是目前的頁面時「更多」要亮著
+  if (window.MiaNav) MiaNav.setActive(name);
+  // 手機：不在底部選單常駐的畫面（記者與邀訪、通則規範、AI 憲法）是目前的頁面時「更多」要亮著
   const more = document.getElementById('nav-more-btn');
-  if (more) more.classList.toggle('active', name === 'contacts');
+  if (more) more.classList.toggle('active', !['events', 'analytics'].includes(name));
   closeMore();
   window.scrollTo?.(0, 0);
   if (name === 'analytics') loadAnalytics();
   if (name === 'contacts') { loadContactsDirectory(); loadOrgKb(); }
+  if (box === 'rules') loadRulesView(name);
+}
+// 切畫面走網址的 #（重新整理、上一頁都回得到同一個畫面）；已經在那個畫面就直接重畫
+function goView(name) {
+  if (location.hash === '#' + name) showView(name); else location.hash = name;
+}
+function viewFromHash() {
+  let h = '';
+  try { h = decodeURIComponent(location.hash.slice(1)); } catch (e) { /* 亂碼的 # 當成沒有 */ }
+  return (window.MiaNav && MiaNav.VIEWS.includes(h)) ? h : 'events';
+}
+// 登入（或帶著 session 自動登入）之後才畫導覽、才看網址的 #：密碼還沒驗過，門後的東西都不該出現
+function enterNav() {
+  const view = viewFromHash();
+  if (window.MiaNav) MiaNav.render({ role: 'admin', page: view });
+  showView(view);
+}
+window.addEventListener('hashchange', () => { if (state.password) showView(viewFromHash()); });
+
+// ── 通則規範與 AI 憲法（批次 223，唯讀；資料是 docs/constitution.md 產生的 /constitution.json）──
+function loadRulesView(name) {
+  const ta = name === 'constitution' ? '' : name.slice('rules-'.length);
+  const body = document.getElementById('rules-body');
+  const label = { media: '媒體', business: '業務', public: '廠商／一般民眾' }[ta] || '';
+  document.getElementById('rules-title').textContent = ta ? '通則規範' : 'AI 憲法';
+  document.getElementById('rules-crumb').textContent = label;
+  body.textContent = '載入中…';
+  if (!window.MiaRules) { body.textContent = '讀不到規則資料，請重新整理再試一次。'; return; }
+  // 回答偏好讀不到不擋整頁（傳 null，那一節自己說讀不到）
+  const prefs = ta ? authedFetch('/api/events?action=answer_prefs').then((r) => r.ok ? r.json() : null).then((d) => (d && Array.isArray(d.prefs) ? d.prefs : null)).catch(() => null) : Promise.resolve(undefined);
+  Promise.all([MiaRules.load(), prefs]).then(([data, list]) => {
+    if (ta) MiaRules.renderTa(body, data, ta, list); else MiaRules.renderConstitution(body, data);
+  }).catch(() => { body.textContent = '讀不到規則資料，請重新整理再試一次。'; });
 }
 
 // ── 全域技術窗口分工 ──────────────────────────────────────
@@ -1625,7 +1666,8 @@ function showMore(items, anchorRect, title) {
   const pop = document.getElementById('more-pop');
   pop.innerHTML = (title ? `<div class="more-title">${escHtml(title)}</div>` : '') + items.map((it, i) =>
     it.sep ? '<div class="sep"></div>' :
-    `<button type="button" role="menuitem" class="${it.danger ? 'danger' : ''}" data-i="${i}"><i class="ti ti-${it.icon}"></i> ${escHtml(it.label)}</button>`
+    it.heading ? `<div class="more-title" role="presentation">${escHtml(it.heading)}</div>` :
+    `<button type="button" role="menuitem" class="${it.danger ? 'danger' : ''}" data-i="${i}">${it.icon ? `<i class="ti ti-${it.icon}"></i> ` : ''}${escHtml(it.label)}</button>`
   ).join('');
   pop.querySelectorAll('button[data-i]').forEach(b => {
     const it = items[+b.dataset.i];
@@ -1656,16 +1698,22 @@ function openCardMore(e, id) {
 }
 // 手機底部選單的「更多」：電腦版側邊欄放得下的次要項目
 function openNavMore(btn) {
-  const items = [
-    { icon: 'address-book', label: '記者與邀訪', run: () => showView('contacts') },
-    { icon: 'microphone', label: '彙整媒體訓練', run: () => { location.href = '/training'; } },
-    { icon: 'ticket', label: '活動報名', run: () => { location.href = '/registrations'; } },
-    { icon: 'chart-histogram', label: '成效報告', run: () => { location.href = '/report'; } },
-    { icon: 'briefcase', label: '企業洽案管理', run: () => { location.href = '/b2b'; } },
-    ...(changelog.latest ? [{ icon: 'sparkles', label: `更新內容（Mia ${changelog.latest}）${changelog.hasNew ? '・有新版本' : ''}`, run: () => openChangelog() }] : []),
-    { sep: true },
-    { icon: 'logout', label: '登出', run: () => logout() }
-  ];
+  // 批次 223：跟電腦版側欄同一份清單（/admin-nav.js），不會一邊有、一邊沒有
+  const nav = window.MiaNav;
+  const groups = nav ? nav.groupsFor('admin') : [];
+  const items = [];
+  for (const g of groups) {
+    const rest = g.items.filter((it) => !it.primary);
+    if (!rest.length) continue;
+    items.push({ heading: g.label });
+    rest.forEach((it) => items.push({ label: it.label, run: () => { if (it.view) goView(it.view); else location.href = it.href; } }));
+  }
+  items.push({ sep: true });
+  if (nav) nav.footerFor('admin').forEach((it) => items.push({ label: it.label, run: () => goView(it.view) }));
+  items.push({ label: '成效報告', run: () => { location.href = '/report'; } });
+  if (changelog.latest) items.push({ label: `更新內容（Mia ${changelog.latest}）${changelog.hasNew ? '・有新版本' : ''}`, run: () => openChangelog() });
+  items.push({ sep: true });
+  items.push({ label: '登出', run: () => logout() });
   showMore(items, btn.getBoundingClientRect());
 }
 window.addEventListener('resize', () => closeMore());

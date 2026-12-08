@@ -48,23 +48,27 @@ const nonRead = () => S.calls.filter((c) => c[0] !== 'read').length;
 
 const idx = read('public/index.html');
 const b2bHtml = read('public/b2b.html');
+// 批次 223：側欄改由 /admin-nav.js 依清單畫（方向三：依對象分三組），這裡改檢查那份清單
+const { runInNewContext } = await import('node:vm');
+const navWin = {};
+runInNewContext(read('public/admin-nav.js'), { window: navWin });
+const Nav = navWin.MiaNav;
+const navItems = [...Nav.groupsFor('admin').flatMap((g) => g.items), ...Nav.footerFor('admin')];
 
 console.log('\n── 一、左欄 ──');
 {
-  const side = idx.slice(idx.indexOf('<div id="sidebar">'), idx.indexOf('<!-- 手機才出現')).replace(/<!--[\s\S]*?-->/g, '');
-  const items = [...side.matchAll(/<(?:button|a) class="nav-item[^"]*"[^>]*>\s*<i class="ti ti-([\w-]+)"><\/i>\s*([^<\n]+?)\s*<\/(?:button|a)>/g)].map((m) => m[2].trim());
-  check('★ 左欄 6 項＋企業洽案管理 ＝ 7 項（原本 9 項）', items.join('|') === '活動管理|活動報名|彙整媒體訓練|記者與邀訪|問答與成效|AI 能見度|企業洽案管理', items.join('|'));
-  const labels = [...side.matchAll(/<div class="nav-label[^"]*">([^<]+)<\/div>/g)].map((m) => m[1]);
-  check('　 分四塊：活動／記者／數據／企業（企業有分隔線）', labels.join('|') === '活動|記者|數據|企業' && /<div class="nav-label sep">企業<\/div>/.test(side), labels.join('|'));
-  check('★ 左欄不再有獨立的「成效報告」「記者名單健檢」「邀訪窗口分工」「業發處」', !/成效報告|記者名單健檢|邀訪窗口分工|業發處/.test(side), side.match(/成效報告|記者名單健檢|邀訪窗口分工|業發處/));
-  check('　 企業洽案管理排在最下面、連到 /b2b、同分頁開', /<div class="nav-label sep">企業<\/div>\s*<a class="nav-item nav-secondary" href="\/b2b"[^>]*>\s*<i class="ti ti-briefcase"><\/i> 企業洽案管理/.test(side) && !/target=/.test(side));
+  const labels = navItems.map((it) => it.label);
+  check('★ 批次 157 的七個入口都還在（批次 223 依對象重分組，不能弄丟）', ['活動管理', '活動報名', '彙整媒體訓練', '記者與邀訪', '問答與成效', 'AI 能見度', '企業洽案管理'].every((t) => labels.includes(t)), labels.join('|'));
+  check('　 分三組：媒體／業務／廠商與一般民眾，AI 憲法固定在底部', Nav.groupsFor('admin').map((g) => g.label).join('|') === '媒體|業務|廠商／一般民眾' && Nav.footerFor('admin').map((it) => it.label).join() === 'AI 憲法');
+  check('★ 左欄不再有獨立的「成效報告」「記者名單健檢」「邀訪窗口分工」「業發處」', !labels.some((t) => /成效報告|記者名單健檢|邀訪窗口分工|業發處/.test(t)), labels.join('|'));
+  check('　 企業洽案管理在業務組、連到 /b2b、同分頁開', Nav.groupsFor('admin').find((g) => g.id === 'business').items[0].label === '企業洽案管理' && !/target=/.test(read('public/admin-nav.js')));
   const ana = idx.slice(idx.indexOf('<div id="view-analytics"'), idx.indexOf('<div id="analytics-tabs"'));
   check('★ 成效報告變成「問答與成效」頁的按鈕（同分頁開 /report，帶得到登入狀態）', /<h1>[\s\S]*問答與成效<\/h1>/.test(ana) && /<a class="btn btn-outline" href="\/report"[^>]*>[\s\S]*成效報告（給主管）<\/a>/.test(ana) && !/target=/.test(ana));
   const con = idx.slice(idx.indexOf('<div id="view-contacts"'), idx.indexOf('全站技術主題聯絡窗口'));
-  check('★ 「記者與邀訪」：邀訪窗口分工＋右上角「記者名單健檢」按鈕（同分頁開 /media.html）', /記者與邀訪<\/h1>/.test(con) && /<a class="btn btn-outline" href="\/media\.html"[^>]*>[\s\S]*記者名單健檢<\/a>/.test(con) && /data-view="contacts"/.test(side) && !/target=/.test(con));
+  check('★ 「記者與邀訪」：邀訪窗口分工＋右上角「記者名單健檢」按鈕（同分頁開 /media.html）', /記者與邀訪<\/h1>/.test(con) && /<a class="btn btn-outline" href="\/media\.html"[^>]*>[\s\S]*記者名單健檢<\/a>/.test(con) && navItems.some((it) => it.view === 'contacts') && !/target=/.test(con));
   const more = (idx.match(/function openNavMore\(btn\) \{[\s\S]*?\n\}/) || [''])[0];
-  check('手機「更多」：記者與邀訪、彙整媒體訓練、活動報名、成效報告、企業洽案管理、登出', ['記者與邀訪', '彙整媒體訓練', '活動報名', '成效報告', '企業洽案管理', '登出'].every((t) => more.includes(t)) && !/業發處/.test(more), more);
-  check('　 手機底部導覽仍只有活動管理、問答與成效、AI 能見度＋更多（分區標題不佔位）', /#sidebar \.nav-item\.nav-secondary, #sidebar \.nav-label, #sidebar \.sidebar-bottom \{ display: none; \}/.test(idx) && (side.match(/<(?:button|a) class="nav-item(?![^"]*nav-secondary)[^"]*"/g) || []).length === 3);
+  check('手機「更多」：從同一份清單產生（記者與邀訪、彙整媒體訓練、活動報名、企業洽案管理），加上成效報告、登出', /nav\.groupsFor\('admin'\)/.test(more) && /!it\.primary/.test(more) && ['成效報告', '登出'].every((t) => more.includes(t)) && !/業發處/.test(more), more);
+  check('　 手機底部導覽仍只有活動管理、問答與成效、AI 能見度＋更多（分區標題不佔位）', /#sidebar \.nav-item\.nav-secondary, #sidebar \.nav-label, #sidebar \.sidebar-bottom \{ display: none; \}/.test(idx) && navItems.filter((it) => it.primary).map((it) => it.id).join() === 'events,analytics,geo');
 }
 
 console.log('\n── 二、活動管理不再有企業場 ──');
@@ -128,7 +132,7 @@ console.log('\n── 四、畫面與結構 ──');
   const visible = ['public/index.html', 'public/b2b.html', 'public/edit.html', 'public/registrations.html', 'lib/b2b-api.js', 'lib/b2b-line.js'].map((f) => [f, read(f).replace(/<!--[\s\S]*?-->/g, '').split('\n').filter((l) => /業發處/.test(l) && !/^\s*(\/\/|\/\*|\*|<!--)/.test(l) && !/(\/\/|<!--).*業發處/.test(l))]).filter(([, ls]) => ls.length);
   check('★ 使用者看得到的文字不再叫「業發處」（註解與紀錄不算）', visible.length === 0, JSON.stringify(visible).slice(0, 400));
   const vj = JSON.parse(read('vercel.json'));
-  check('沒有新增排程（維持 11 個，批次 177、179 多了 cron_remind 三班、批次 188 多了 watch_cron）、rewrite（18 條，批次 209 加了 /staff）、Function（api/ 11 支）', vj.crons.length === 11 && vj.rewrites.length === 18 && fs.readdirSync(path.join(ROOT, 'api')).filter((f) => f.endsWith('.js')).length === 11);
+  check('沒有新增排程（維持 11 個，批次 177、179 多了 cron_remind 三班、批次 188 多了 watch_cron）、rewrite（19 條，批次 209 加了 /staff、批次 223 加了 /rules）、Function（api/ 11 支）', vj.crons.length === 11 && vj.rewrites.length === 19 && fs.readdirSync(path.join(ROOT, 'api')).filter((f) => f.endsWith('.js')).length === 11);
 }
 
 console.log(`\n結果：${pass} 通過、${fail} 失敗`);
