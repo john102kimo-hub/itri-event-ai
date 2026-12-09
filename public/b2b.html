@@ -99,6 +99,9 @@
   .back-btn { margin-bottom: 10px; }
   details.more-edit > summary { cursor: pointer; color: var(--muted); font-size: .85rem; margin-top: 12px; }
 </style>
+<!-- 批次 230：分頁裡有登入資料就先留出側欄那一條（空的、沒有連結），驗證過畫上去或失敗拿掉，頁面才不會整片往右跳。見 /admin-nav.js cancelPending -->
+<script data-nav-pending>(function(){try{if(/[?&]code=/.test(location.search))return;if(sessionStorage.getItem('itri_pwd')||localStorage.getItem('itri_b2b_key')||/(^#|&)k=/.test(location.hash)){var de=document.documentElement;de.classList.add('mia-nav-pending');setTimeout(function(){de.classList.remove('mia-nav-pending');},15000);}}catch(e){}})();</script>
+<style>@media (min-width:769px){html.mia-nav-pending{scrollbar-gutter:stable}html.mia-nav-pending body{padding-left:220px}html.mia-nav-pending body::before{content:'';position:fixed;left:0;top:0;bottom:0;width:220px;background:#0a2e22;z-index:10}}@media print{html.mia-nav-pending body{padding-left:0}html.mia-nav-pending body::before{display:none}}</style>
 </head>
 <body>
 
@@ -220,6 +223,7 @@ async function boot() {
   else if (OPEN_C) openClient(OPEN_C);
 }
 function showLogin(msg) {
+  if (typeof MiaNav !== 'undefined' && MiaNav.cancelPending) MiaNav.cancelPending(); // 批次 230：沒登入成功，拿掉先留的側欄位置
   $('main').hidden = true; $('login').hidden = false; $('login-err').textContent = msg || '';
 }
 $('pwd-go').onclick = () => { const p = $('pwd').value.trim(); if (!p) return; store.del('itri_b2b_key'); store.set('itri_pwd', p); boot(); };

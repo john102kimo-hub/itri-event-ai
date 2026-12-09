@@ -150,6 +150,12 @@
 <script>/* 從後台同分頁帶著登入進來時，先不秀密碼畫面（朱朱 12/08：每次會閃一頁沒用的密碼頁）。驗證沒過才露出來；8 秒保險。 */
 (function(){try{if(sessionStorage.getItem('itri_pwd')){var de=document.documentElement;de.classList.add('auto-login');setTimeout(function(){de.classList.remove('auto-login');},8000);}}catch(e){}})();</script>
 <style>html.auto-login #gate{display:none}</style>
+<!-- 批次 230：分頁裡有登入資料就先留出側欄那一條（空的、沒有連結），驗證過畫上去或失敗拿掉，頁面才不會整片往右跳。見 /admin-nav.js cancelPending -->
+<script data-nav-pending>(function(){try{if(/[?&]code=/.test(location.search))return;if(sessionStorage.getItem('itri_pwd')){var de=document.documentElement;de.classList.add('mia-nav-pending');setTimeout(function(){de.classList.remove('mia-nav-pending');},15000);}}catch(e){}})();</script>
+<style>@media (min-width:769px){html.mia-nav-pending{scrollbar-gutter:stable}html.mia-nav-pending body{padding-left:220px}html.mia-nav-pending body::before{content:'';position:fixed;left:0;top:0;bottom:0;width:220px;background:#0a2e22;z-index:10}}@media print{html.mia-nav-pending body{padding-left:0}html.mia-nav-pending body::before{display:none}}</style>
+<!-- 批次 230：共用側欄放在頁首先載入。以前放在 </body> 前、頁面程式之後：驗證 API 回得比這支檔案快時，
+     頁面呼叫 MiaNav.render 那一刻 MiaNav 還不存在，側欄就整個不畫（本機走查抓到）。這支只定義函式，不碰畫面。 -->
+<script src="/admin-nav.js"></script>
 </head>
 <body>
 
@@ -1079,14 +1085,13 @@ async function downloadOutlookCsv(){
   if(r.error){
     S.role='staff'; S.pwd='';
     if(!r.offline){ try { sessionStorage.removeItem('itri_pwd'); } catch(e) {} } // 密碼已經不對才清，斷線不清
-    document.documentElement.classList.remove('auto-login');
+    document.documentElement.classList.remove('auto-login'); document.documentElement.classList.remove('mia-nav-pending');
     return;
   }
   enterApp(r);
 })();
 document.getElementById('gate-input').addEventListener('keydown', e=>{ if(e.key==='Enter') unlock(); });
 </script>
-<script src="/admin-nav.js"></script>
 <script src="/mia-assistant.js" defer></script>
 </body>
 </html>
