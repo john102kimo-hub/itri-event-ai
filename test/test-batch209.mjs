@@ -261,6 +261,10 @@ console.log('\n── 三、頁面 ──');
   check('頁面讀完就把金鑰從網址列清掉', /history\.replaceState/.test(page));
   check('代報名對話框接記者名單：打字查名單、點選帶入、不在名單提示加入；名單外的列有「建議加入名單」', /rosterSuggest/.test(reg) && /建議加入名單/.test(reg) && /reg_admin_roster_search/.test(reg));
   check('/staff 有快速前往：活動編輯、新增報名、報名名單', /\/registrations#\/new/.test(page) && /新增／編輯活動/.test(page));
+  // onclick 裡的名字會先在 document／元素上找：撞到內建名稱，自己寫的函式永遠不會被呼叫（批次 233）
+  const handlers = [...page.matchAll(/ on[a-z]+="([A-Za-z_$][\w$]*)\(/g)].map((m) => m[1]).filter((h) => h !== 'if');
+  const builtin = new Set(['createEvent', 'createElement', 'open', 'close', 'write', 'append', 'prepend', 'remove', 'click', 'focus', 'submit', 'reset']);
+  check('按鈕呼叫的函式沒有撞到瀏覽器內建名稱，而且頁面裡有定義', handlers.length >= 2 && handlers.every((h) => !builtin.has(h) && page.includes(`function ${h}(`)), handlers.join(','));
   check('Function 數量沒增加（沒有新的 api/*.js）', fs.readdirSync(new URL('../api/', import.meta.url)).filter((f) => f.endsWith('.js')).length === 11);
   check('後台名單有「代記者報名」按鈕與對話框，打 reg_admin_add', /openAdd\(\)/.test(reg) && /id="m-add"/.test(reg) && /reg_admin_add/.test(reg));
 }

@@ -61,7 +61,7 @@
         <div><label for="n-date">活動日期（選填）</label><input id="n-date" type="date"></div>
         <div><label for="n-venue">地點（選填）</label><input id="n-venue" maxlength="200" autocomplete="off"></div>
       </div>
-      <div style="margin-top:12px"><button class="btn" id="n-go" onclick="createEvent()">新增活動</button></div>
+      <div style="margin-top:12px"><button class="btn" id="n-go" onclick="submitNewEvent()">新增活動</button></div>
       <div class="err" id="n-err"></div>
       <div class="tip">新增後是「未發布」草稿，記者與米亞都還看不到。進編輯頁補齊日期、地點、新聞稿等資料後，再在編輯頁改成「進行中」才會對外公開。</div>
     </div>
@@ -112,7 +112,8 @@ async function load() {
       </div>`).join('') : '還沒有活動';
   } catch (e) { if (e.status === 401 || e.status === 429) return e.status === 401 ? bad() : ($('list').textContent = e.message); $('list').textContent = e.message; }
 }
-async function createEvent() {
+// 不能叫 createEvent：onclick 裡會先找到瀏覽器內建的 document.createEvent，按了完全沒反應
+async function submitNewEvent() {
   $('n-err').textContent = '';
   const name = $('n-name').value.trim();
   if (!name) return ($('n-err').textContent = '請填活動名稱');
