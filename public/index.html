@@ -754,6 +754,7 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
           <p class="rv-crumb" id="rules-crumb"></p>
           <h1 id="rules-title">通則規範</h1>
         </div>
+        <button class="btn btn-outline" id="org-kb-jump" style="display:none" onclick="document.getElementById('org-kb-block').scrollIntoView({behavior:'smooth'})">↓ 機構資料</button>
       </div>
       <div class="content"><div class="rv-page" id="rules-body" aria-live="polite"></div>
         <!-- 批次 230（朱朱 12/09）：機構資料從「記者與邀訪」搬到媒體的「通則規範」，跟回答規則放在一起。
@@ -1298,6 +1299,7 @@ function showView(name) {
   if (name === 'analytics') loadAnalytics();
   if (name === 'contacts') { loadContactsDirectory(); loadRoster(); }
   document.getElementById('org-kb-block').style.display = name === 'rules-media' ? 'block' : 'none';
+  document.getElementById('org-kb-jump').style.display = name === 'rules-media' ? '' : 'none';
   if (name === 'rules-media') loadOrgKb();
   if (box === 'rules') loadRulesView(name);
 }
