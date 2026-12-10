@@ -100,6 +100,8 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); min-
   z-index: 10;
 }
 .sidebar-logo {
+  /* 批次 230：跟 /admin-nav.js 的 .mn-head 同一個高度（版本小字還沒讀到也一樣高），換頁時連結才不會上下跳 */
+  box-sizing: border-box; min-height: 90px;
   padding: 22px 20px 18px;
   border-bottom: 1px solid rgba(255,255,255,0.08);
 }
@@ -123,6 +125,13 @@ body { font-family: var(--font); background: var(--bg); color: var(--text); min-
 .biz-note a { color: inherit; font-weight: 700; }
 .nav-label { padding: 14px 20px 4px; font-size: 0.7rem; letter-spacing: 1px; color: rgba(255,255,255,0.38); }
 .nav-label.sep { margin-top: 8px; border-top: 1px solid rgba(255,255,255,0.08); }
+/* 批次 230：記者名單的出席紀錄 */
+.roster-row { padding: 10px 12px; border: 1px solid #e5e7eb; border-radius: 8px; margin-bottom: 6px; background: #fff; font-size: 0.9rem; }
+.roster-row summary { cursor: pointer; display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.roster-none { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: baseline; }
+.roster-sum { margin-left: auto; font-size: 0.85rem; color: #374151; }
+.roster-ev { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; font-size: 0.85rem; }
+.roster-ev li span, .roster-ev li b { margin-left: 8px; }
 .sidebar-bottom { margin-top: auto; padding: 16px 20px; border-top: 1px solid rgba(255,255,255,0.08); }
 /* 批次 223（方向三）：分組的項目往內縮一格、看得出屬於哪一組；電腦版不配圖示（圖示只給手機底部選單） */
 #sidebar { overflow-y: auto; }
@@ -746,7 +755,24 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
           <h1 id="rules-title">通則規範</h1>
         </div>
       </div>
-      <div class="content"><div class="rv-page" id="rules-body" aria-live="polite"></div></div>
+      <div class="content"><div class="rv-page" id="rules-body" aria-live="polite"></div>
+        <!-- 批次 230（朱朱 12/09）：機構資料從「記者與邀訪」搬到媒體的「通則規範」，跟回答規則放在一起。
+             放在 #rules-body 外面：那一塊每次切換都整個重畫，放裡面會被清掉。只有 rules-media 才顯示。 -->
+        <div class="section-block" id="org-kb-block" style="display:none">
+          <div class="section-header">
+            <h2><i class="ti ti-building"></i> 機構資料：工研院一般公開資料（沒綁定活動、或問題超出活動內容時使用）</h2>
+            <button class="btn btn-primary" onclick="saveOrgKb()"><i class="ti ti-device-floppy"></i> 儲存機構資料</button>
+          </div>
+          <div class="form-hint" style="margin-bottom:12px">
+            記者沒綁定任何一場活動、問「怎麼申請採訪」「工研院有幾個所」這類機構本身的事時，米亞只根據這份資料回答，並註明出處與更新日期；綁定某一場時，這一場的資料沒寫到才會用（企業場與聲明稿類敏感場次不用）。<br>
+            <b>每一條一行，開頭寫更新日期</b>，後面用「｜」接內容，例如 <code>2026-05-01｜採訪申請：請洽傳播處新聞聯絡人，電話…</code>。同一條要換行，下一行直接接著寫（不用日期）。<b>不要放</b>會變的數字、規則、未公開的東西。上限 6,000 字。<br>
+            超過 180 天沒更新、或沒標日期的條目，下面會列出來；過期的機構資料等於替工研院講錯話，請定期複查。
+          </div>
+          <textarea class="form-control" id="input-org-kb" rows="12" placeholder="2026-05-01｜採訪申請：…" style="font-size:0.85rem;font-family:ui-monospace,Menlo,Consolas,monospace"></textarea>
+          <div class="form-hint" style="margin-top:8px" id="org-kb-status"></div>
+          <div id="org-kb-warn" style="margin-top:8px;font-size:0.85rem"></div>
+        </div>
+      </div>
     </div>
 
     <div id="view-contacts" style="display:none">
@@ -774,19 +800,24 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
             style="font-size:0.85rem;font-family:ui-monospace,Menlo,Consolas,monospace"></textarea>
           <div class="form-hint" style="margin-top:8px" id="contacts-directory-status"></div>
         </div>
-        <div class="section-block" id="org-kb-block">
+        <!-- 批次 230（朱朱 12/09）：記者名單放在邀訪窗口下面，每一位接上活動報名的出席紀錄。
+             機構資料搬到媒體的「通則規範」。整份名單的管理（改路線、標離職、名片翻拍）還是在「記者名單健檢」。 -->
+        <div class="section-block" id="roster-block">
           <div class="section-header">
-            <h2><i class="ti ti-building"></i> 機構資料：工研院一般公開資料（沒綁定活動、或問題超出活動內容時使用）</h2>
-            <button class="btn btn-primary" onclick="saveOrgKb()"><i class="ti ti-device-floppy"></i> 儲存機構資料</button>
+            <h2><i class="ti ti-users"></i> 記者名單：過去場次的報名與出席</h2>
+            <a class="btn btn-outline" href="/media.html"><i class="ti ti-user-check"></i> 管理名單（記者名單健檢）</a>
           </div>
           <div class="form-hint" style="margin-bottom:12px">
-            記者沒綁定任何一場活動、問「怎麼申請採訪」「工研院有幾個所」這類機構本身的事時，米亞只根據這份資料回答，並註明出處與更新日期；綁定某一場時，這一場的資料沒寫到才會用（企業場與聲明稿類敏感場次不用）。<br>
-            <b>每一條一行，開頭寫更新日期</b>，後面用「｜」接內容，例如 <code>2026-05-01｜採訪申請：請洽傳播處新聞聯絡人，電話…</code>。同一條要換行，下一行直接接著寫（不用日期）。<b>不要放</b>會變的數字、規則、未公開的東西。上限 6,000 字。<br>
-            超過 180 天沒更新、或沒標日期的條目，下面會列出來；過期的機構資料等於替工研院講錯話，請定期複查。
+            每一位記者報過哪幾場、哪幾場真的有來，資料來自「活動報名」的報名名單與「實際出席」。有來過的排在前面。點場次名稱可以到那一場的出席頁。<br>
+            這裡只看報名與出席，不會連到記者問過米亞什麼。
           </div>
-          <textarea class="form-control" id="input-org-kb" rows="12" placeholder="2026-05-01｜採訪申請：…" style="font-size:0.85rem;font-family:ui-monospace,Menlo,Consolas,monospace"></textarea>
-          <div class="form-hint" style="margin-top:8px" id="org-kb-status"></div>
-          <div id="org-kb-warn" style="margin-top:8px;font-size:0.85rem"></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+            <input class="form-control" id="roster-q" type="search" placeholder="搜尋姓名、媒體" style="max-width:280px" aria-label="搜尋記者名單"
+              oninput="clearTimeout(window._rosterT); window._rosterT = setTimeout(() => loadRoster(1), 300)">
+            <span class="form-hint" id="roster-status" aria-live="polite" style="align-self:center"></span>
+          </div>
+          <div id="roster-list"></div>
+          <div id="roster-pager" style="display:flex;gap:8px;align-items:center;margin-top:10px"></div>
         </div>
       </div>
     </div>
@@ -1265,7 +1296,9 @@ function showView(name) {
   closeMore();
   window.scrollTo?.(0, 0);
   if (name === 'analytics') loadAnalytics();
-  if (name === 'contacts') { loadContactsDirectory(); loadOrgKb(); }
+  if (name === 'contacts') { loadContactsDirectory(); loadRoster(); }
+  document.getElementById('org-kb-block').style.display = name === 'rules-media' ? 'block' : 'none';
+  if (name === 'rules-media') loadOrgKb();
   if (box === 'rules') loadRulesView(name);
 }
 // 切畫面走網址的 #（重新整理、上一頁都回得到同一個畫面）；已經在那個畫面就直接重畫
@@ -1301,7 +1334,7 @@ function loadRulesView(name) {
   Promise.all([MiaRules.load(), prefs, rules]).then(([data, list, rr]) => {
     const key = ta || 'common';
     const edit = rr && rr.rules ? {
-      text: rr.rules[key] || '', updated: (rr.updated || {})[key] || '', maxLen: rr.max_len || 1500, orgHref: '#contacts',
+      text: rr.rules[key] || '', updated: (rr.updated || {})[key] || '', maxLen: rr.max_len || 1500, orgHref: ta === 'media' ? '' : '#rules-media', // 批次 230：機構資料編輯區在媒體通則規範那一頁的下方（那一頁自己就有，不用再放連結）
       onSave: async (text) => {
         const res = await authedFetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'answer_rules_save', ta: key, content: text }) });
         const d = await res.json().catch(() => ({}));
@@ -1349,6 +1382,52 @@ async function saveContactsDirectory() {
   } catch (e) {
     statusEl.textContent = '儲存失敗：' + e.message;
   }
+}
+
+// ── 記者名單 × 出席紀錄（批次 230）────────────────────────────
+var ROSTER_ST = { attended: ['有來', '#047857'], no_show: ['報了沒來', '#b45309'], unrecorded: ['報了・還沒記出席', '#6b7280'], upcoming: ['報了・還沒到', '#2563eb'] };
+async function loadRoster(page) {
+  // 計數放在 window：帶著登入進來時 showView 會在這段程式「宣告之前」就呼叫 loadRoster（let 會丟錯、var 會被後面的 = 0 蓋掉）
+  const my = (window._rosterSeq = (window._rosterSeq || 0) + 1);
+  const st = document.getElementById('roster-status');
+  const q = document.getElementById('roster-q').value.trim();
+  st.textContent = '載入中…';
+  try {
+    const qs = new URLSearchParams({ action: 'reg_admin_roster_history', q, page: String(page || 1) });
+    const res = await authedFetch('/api/events?' + qs);
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || '載入失敗');
+    if (my !== window._rosterSeq) return; // 打字很快時，只畫最後一次的結果
+    renderRoster(d);
+    st.textContent = `共 ${d.total} 位${q ? '符合' : ''}，${d.with_history} 位有報名紀錄`;
+  } catch (e) {
+    if (my === window._rosterSeq) st.textContent = '讀不到記者名單：' + e.message;
+  }
+}
+function renderRoster(d) {
+  const host = document.getElementById('roster-list');
+  if (!d.people.length) { host.innerHTML = '<div class="form-hint">沒有符合的記者。</div>'; document.getElementById('roster-pager').innerHTML = ''; return; }
+  host.innerHTML = d.people.map((p) => {
+    const sum = p.events.length
+      ? `有來 <b>${p.attended}</b> 場${p.no_show ? `・報了沒來 ${p.no_show} 場` : ''}・報名 ${p.registered} 場`
+      : '<span style="color:#9ca3af">還沒有報名紀錄</span>';
+    const rows = p.events.map((e) => {
+      const [label, color] = ROSTER_ST[e.status] || [e.status, '#6b7280'];
+      return `<li><a href="/registrations#/c/${encodeURIComponent(e.campaign_id)}/att">${escHtml(e.title)}</a>
+        <span style="color:#6b7280">${escHtml(e.dateLabel || e.date)}${e.session_title && e.session_title !== e.title ? '・' + escHtml(e.session_title) : ''}</span>
+        <b style="color:${color}">${label}${e.walkin ? '（現場補登）' : ''}</b></li>`;
+    }).join('');
+    const head = `<b>${escHtml(p.name)}</b>・${escHtml(p.outlet)}${p.beat ? `<span class="form-hint">（${escHtml(p.beat)}）</span>` : ''}${p.left ? ' <span class="form-hint">已離職</span>' : ''}`;
+    return p.events.length
+      ? `<details class="roster-row"><summary>${head}<span class="roster-sum">${sum}</span></summary><ul class="roster-ev">${rows}</ul></details>`
+      : `<div class="roster-row roster-none">${head}<span class="roster-sum">${sum}</span></div>`;
+  }).join('');
+  const pager = document.getElementById('roster-pager');
+  pager.innerHTML = d.pages > 1
+    ? `<button class="btn btn-outline" ${d.page <= 1 ? 'disabled' : ''} onclick="loadRoster(${d.page - 1})">上一頁</button>
+       <span class="form-hint">第 ${d.page}／${d.pages} 頁</span>
+       <button class="btn btn-outline" ${d.page >= d.pages ? 'disabled' : ''} onclick="loadRoster(${d.page + 1})">下一頁</button>`
+    : '';
 }
 
 // ── 機構資料（批次 198）──────────────────────────────────────

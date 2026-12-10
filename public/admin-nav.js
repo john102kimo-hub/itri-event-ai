@@ -58,6 +58,7 @@
   /** 後台首頁認得的畫面（網址 #後面只接受這些，其他一律回活動管理） */
   const VIEWS = [...GROUPS.flatMap((g) => g.items), ...FOOTER].filter((it) => it.view).map((it) => it.view);
   const OPEN_KEY = 'mia_nav_open';
+  const VER_KEY = 'mia_nav_ver';
 
   /** 這個角色看得到的分組（空的組拿掉）。不認得的角色回空陣列＝什麼都不畫。 */
   function groupsFor(role) {
@@ -165,14 +166,15 @@
   const SHELL_CSS = `
 #mia-shell{position:fixed;left:0;top:0;bottom:0;width:220px;background:#0a2e22;color:#fff;display:flex;flex-direction:column;z-index:10;overflow-y:auto;font-family:'PingFang TC','Noto Sans TC','Microsoft JhengHei',sans-serif}
 body.mia-has-nav{padding-left:220px}
-#mia-shell .mn-head{padding:20px 20px 16px;border-bottom:1px solid rgba(255,255,255,.08)}
+html:has(body.mia-has-nav){scrollbar-gutter:stable}
+#mia-shell .mn-head{box-sizing:border-box;min-height:90px;padding:22px 20px 18px;border-bottom:1px solid rgba(255,255,255,.08)}
 #mia-shell .mn-brand{display:block;color:#fff;text-decoration:none;font-size:.95rem;font-weight:700;line-height:1.4}
-#mia-shell .mn-ver{display:block;margin-top:4px;font-size:.72rem;color:rgba(255,255,255,.6)}
-#mia-shell .mn-foot{margin-top:auto;padding:8px 0 16px;border-top:1px solid rgba(255,255,255,.08)}
-#mia-shell .mn-logout{display:block;width:100%;padding:12px 20px;border:0;background:none;color:rgba(255,255,255,.7);font:inherit;font-size:.88rem;text-align:left;cursor:pointer}
-#mia-shell .mn-logout:hover{color:#fff;background:rgba(255,255,255,.08)}
+#mia-shell .mn-ver{display:block;min-height:1.4em;margin-top:6px;font-size:.72rem;color:rgba(255,255,255,.6)}
+#mia-shell .mn-foot{margin-top:auto;padding:16px 20px;border-top:1px solid rgba(255,255,255,.08)}
+#mia-shell .mn-logout{display:block;width:100%;padding:0;border:0;background:none;color:rgba(255,255,255,.5);font:inherit;font-size:.82rem;text-align:left;cursor:pointer;line-height:1.5}
+#mia-shell .mn-logout:hover{color:rgba(255,255,255,.8)}
 #mia-shell .nav-item{display:block;padding:10px 20px 10px 32px;font-size:.88rem;color:rgba(255,255,255,.7);text-decoration:none}
-#mia-shell .mn-foot .nav-item{padding-left:20px}
+#mia-shell .mn-foot .nav-item{padding:10px 0}
 #mia-shell .nav-item:hover{background:rgba(255,255,255,.08);color:#fff}
 #mia-shell .nav-item.active{background:#0F9E7A;color:#fff}
 #mia-shell .mn-ico{display:none}
@@ -190,12 +192,13 @@ body.mia-has-nav{padding-left:220px}
   #mia-topbar .mn-where{font-size:.8rem;color:rgba(255,255,255,.7)}
 }`;
   const GROUP_CSS = `
-.mn-group-btn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:16px 20px 8px;border:0;background:none;color:rgba(255,255,255,.55);font:inherit;font-size:.75rem;letter-spacing:1px;text-align:left;cursor:pointer}
+.mn-group-btn{display:flex;align-items:center;justify-content:space-between;width:100%;padding:16px 20px 8px;border:0;background:none;color:rgba(255,255,255,.55);font:inherit;font-size:.75rem;letter-spacing:1px;text-align:left;cursor:pointer;line-height:1.5}
 .mn-group-btn::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-right:4px}
 .mn-group.collapsed .mn-group-btn::after{transform:rotate(-45deg)}
 .mn-group-btn:hover{color:#fff}
 .mn-group.collapsed .mn-list{display:none}
-.mn-ico{display:none}`;
+.mn-ico{display:none}
+.mn-list .nav-item,#mia-nav-footer .nav-item,.mn-foot .nav-item,.logout-btn{line-height:1.5}`; // 批次 230：行高寫死，不跟著各頁 body 的行高走（各頁不同，換頁時連結會差一兩個像素）
   function injectCss(id, css) {
     if (document.getElementById(id)) return;
     const s = el('style', { id }); s.textContent = css; document.head.appendChild(s);
@@ -265,10 +268,14 @@ body.mia-has-nav{padding-left:220px}
       document.body.appendChild(bd);
       document.addEventListener('keydown', onKey, true);
     }
-    // 左上角的版本小字：讀不到就不顯示
+    // 左上角的版本小字：先顯示上次讀到的（不用等網路），讀到新的再換；讀不到就留空（高度固定，不會讓下面的連結跳）
+    try { const last = localStorage.getItem(VER_KEY); if (last) ver.textContent = 'Mia ' + last; } catch (e) { /* 無痕視窗 */ }
     if (typeof fetch === 'function') {
       fetch('/changelog.json', { cache: 'no-cache' }).then((r) => (r.ok ? r.json() : null)).then((list) => {
-        if (Array.isArray(list) && list[0] && list[0].version) ver.textContent = 'Mia ' + list[0].version;
+        if (Array.isArray(list) && list[0] && list[0].version) {
+          ver.textContent = 'Mia ' + list[0].version;
+          try { localStorage.setItem(VER_KEY, String(list[0].version)); } catch (e) { /* 無痕視窗 */ }
+        }
       }).catch(() => {});
     }
     return groups;
@@ -293,13 +300,21 @@ body.mia-has-nav{padding-left:220px}
     const o = opts || {};
     if (!ROLES.includes(o.role)) return null;
     rendered = { role: o.role, page: o.page || '', groups: groupsFor(o.role), footer: footerFor(o.role) };
-    (typeof api.draw === 'function' ? api.draw : defaultDraw)(rendered);
+    try { (typeof api.draw === 'function' ? api.draw : defaultDraw)(rendered); } finally { cancelPending(); }
     return rendered;
+  }
+
+  // ── 先佔位、不畫連結（批次 230，朱朱 12/09「媒體訓練、企業洽案會跳來跳去」）──
+  // 側欄要等驗證過才畫（上面 render 的規矩），驗證要打一趟 API；在那之前頁面先用全寬排好，
+  // 側欄一出現整頁往右跳 220px。各頁 <head> 裡有一小段：分頁裡存著登入資料就先加 mia-nav-pending，
+  // 用 CSS 留一條空的深綠欄（沒有任何連結、不洩漏後台有什麼）。畫好或驗證失敗就拿掉。
+  function cancelPending() {
+    if (typeof document !== 'undefined' && document.documentElement) document.documentElement.classList.remove('mia-nav-pending');
   }
 
   const api = {
     GROUPS, FOOTER, ROLES, VIEWS, OPEN_KEY, groupsFor, footerFor, groupOf, groupIdOf, isOpen, render, setActive, toggleGroup,
-    logout, closeSheet, onLogout: null, draw: null, get state() { return rendered; },
+    logout, closeSheet, cancelPending, onLogout: null, draw: null, get state() { return rendered; },
   };
   if (typeof window !== 'undefined') window.MiaNav = api;
   if (typeof module !== 'undefined') module.exports = api;

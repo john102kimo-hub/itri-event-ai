@@ -187,6 +187,8 @@
   .att-list .tag2 { font-size: .72rem; color: var(--muted); border: 1px solid var(--border); border-radius: 999px; padding: 0 6px; margin-left: 4px; white-space: nowrap; }
   .att-walk { display: flex; gap: 8px; flex-wrap: wrap; align-items: flex-start; }
   .att-walk .fld { margin: 0; flex: 1 1 160px; min-width: 0; }
+  .att-list label.att-hide { display: none; } .att-list label.att-hit { background: #fef9c3; }
+  .sugg-list .sugg-dup { color: #92400e; background: #fffbeb; }
   .att-chip { display: inline-flex; gap: 6px; align-items: center; background: var(--primary-light); border-radius: 999px; padding: 3px 4px 3px 10px; margin: 0 6px 6px 0; font-size: .84rem; }
   .att-chip button { border: 0; background: #fff; border-radius: 999px; width: 22px; height: 22px; cursor: pointer; line-height: 1; }
   .sim-table td { padding: 6px 8px; vertical-align: top; }
@@ -196,6 +198,12 @@
 <script>/* 從後台同分頁帶著登入進來時，先不秀密碼畫面（朱朱 12/08：每次會閃一頁沒用的密碼頁）。驗證沒過才露出來；8 秒保險。 */
 (function(){try{if(sessionStorage.getItem('itri_pwd')){var de=document.documentElement;de.classList.add('auto-login');setTimeout(function(){de.classList.remove('auto-login');},8000);}}catch(e){}})();</script>
 <style>html.auto-login #gate{display:none}</style>
+<!-- 批次 230：分頁裡有登入資料就先留出側欄那一條（空的、沒有連結），驗證過畫上去或失敗拿掉，頁面才不會整片往右跳。見 /admin-nav.js cancelPending -->
+<script data-nav-pending>(function(){try{if(/[?&]code=/.test(location.search))return;if(sessionStorage.getItem('itri_pwd')){var de=document.documentElement;de.classList.add('mia-nav-pending');setTimeout(function(){de.classList.remove('mia-nav-pending');},15000);}}catch(e){}})();</script>
+<style>@media (min-width:769px){html.mia-nav-pending{scrollbar-gutter:stable}html.mia-nav-pending body{padding-left:220px}html.mia-nav-pending body::before{content:'';position:fixed;left:0;top:0;bottom:0;width:220px;background:#0a2e22;z-index:10}}@media print{html.mia-nav-pending body{padding-left:0}html.mia-nav-pending body::before{display:none}}</style>
+<!-- 批次 230：共用側欄放在頁首先載入。以前放在 </body> 前、頁面程式之後：驗證 API 回得比這支檔案快時，
+     頁面呼叫 MiaNav.render 那一刻 MiaNav 還不存在，側欄就整個不畫（本機走查抓到）。這支只定義函式，不碰畫面。 -->
+<script src="/admin-nav.js"></script>
 </head>
 <body>
 
@@ -436,7 +444,7 @@ function enter() {
   if (PWD && window.MiaNav && !MiaNav.state) MiaNav.render({ role: 'admin', page: 'registrations' });
   route();
 }
-function relock() { if (STAFF && !PWD) { document.body.innerHTML = '<p style="padding:60px 20px;text-align:center">同仁金鑰已失效或不正確，請回 <a href="/staff">同仁專區</a> 重新輸入。</p>'; localStorage.removeItem('itri_staff_key'); return; } sessionStorage.removeItem('itri_pwd'); $('gate').style.display = 'flex'; $('page').style.display = 'none'; $('gate-err').textContent = '登入已失效，請重新輸入密碼'; }
+function relock() { if (STAFF && !PWD) { document.body.innerHTML = '<p style="padding:60px 20px;text-align:center">同仁金鑰已失效或不正確，請回 <a href="/staff">同仁專區</a> 重新輸入。</p>'; localStorage.removeItem('itri_staff_key'); return; } sessionStorage.removeItem('itri_pwd'); if (window.MiaNav && MiaNav.cancelPending) MiaNav.cancelPending(); $('gate').style.display = 'flex'; $('page').style.display = 'none'; $('gate-err').textContent = '登入已失效，請重新輸入密碼'; }
 
 function parseHash() {
   const [path, q] = location.hash.replace(/^#\/?/, '').split('?');
@@ -683,7 +691,7 @@ function renderAtt() {
   if (!sess.some((x) => x.code === ATT_SESS)) ATT_SESS = (sess.find((x) => x.open && !x.recorded) || sess.find((x) => x.open) || sess[0] || {}).code || ''; // 先跳到還沒記的那一場
   const cur = sess.find((x) => x.code === ATT_SESS);
   const s = ATT.stats;
-  const list = cur ? cur.people.map((p) => `<label><input type="checkbox" data-reg="${esc(p.reg_id)}"${p.attended ? ' checked' : ''}${cur.open ? '' : ' disabled'} onchange="attCount()">
+  const list = cur ? cur.people.map((p) => `<label data-nk="${esc(attKey(p.name))}" data-ok="${esc(attKey(p.outlet))}"><input type="checkbox" data-reg="${esc(p.reg_id)}"${p.attended ? ' checked' : ''}${cur.open ? '' : ' disabled'} onchange="attCount()">
       <span><b>${esc(p.name)}</b>・${esc(p.outlet)}${p.registered ? '' : '<span class="tag2" title="沒報這一場，但記了有來">未報此場</span>'}</span></label>`).join('') : '';
   $('p-att').innerHTML = `
     <div class="kpis">
@@ -748,6 +756,16 @@ function attSave() { return attPost({}, '出席已儲存'); }
 async function attAddWalk() {
   const name = $('w-name').value.trim(), outlet = $('w-outlet').value.trim();
   if (!name || !outlet) return alert('補登要填姓名與媒體');
+  // 重複就不送：姓名＋媒體都一樣＝同一個人；只有姓名一樣，問一下是不是同一位
+  const same = attDupes(name).filter((d) => attKey(d.name) === attKey(name));
+  const exact = same.find((d) => attKey(d.outlet) === attKey(outlet));
+  if (exact) {
+    if (exact.kind === 'reg') toast(attTick(exact.reg_id) ? `${exact.name} 有報名，已幫你勾起來，不用補登（記得按「儲存出席」）` : `${exact.name} 已在報名名單上，不用補登`);
+    else { $('w-name').value = ''; $('w-outlet').value = ''; attFilter(''); toast(`${exact.name} 這一場已經補登過了`); }
+    return;
+  }
+  if (same.length && !confirm(`這一場已經有同名的 ${same.map((d) => `${d.name}・${d.outlet}`).join('、')}。
+確定「${name}・${outlet}」是另一個人，要補登嗎？`)) return;
   const w = { name, outlet };
   if (ATT_WALK && ATT_WALK.name === name && ATT_WALK.outlet === outlet) { w.roster_id = ATT_WALK.id; w.email = ATT_WALK.email; }
   ATT_WALK = null;
@@ -757,20 +775,62 @@ function attRemove(key) {
   if (!confirm('移除這位補登的人？（勾選的變動也會一起儲存）')) return;
   attPost({ remove: [key] }, '已移除');
 }
+/* 補登去重（批次 230，朱朱 12/09「輸入有重複要自動篩選」）：跟伺服器的 nameKey() 同一套比法（大小寫、空白、標點不算）。
+   打字時先在這一場的報名者與已補登的人裡找：找得到就把報名名單篩到只剩那幾位、建議清單最上面標「已在名單」，
+   點一下直接勾選，不會多補登一個人。伺服器那邊（saveAttendance）本來就會把補登併回報名者，這裡是讓人一眼看到、不用猜。 */
+const attKey = (s) => String(s || '').toLowerCase().replace(/[\s　·・.,，、()（）\-_]/g, '');
+function attCur() { return ATT && ATT.sessions.find((x) => x.code === ATT_SESS); }
+/** 這一場裡姓名對得上的人：報名者（reg）與已補登（walk） */
+function attDupes(name) {
+  const cur = attCur(), k = attKey(name);
+  if (!cur || !k) return [];
+  return [...cur.people.map((p) => ({ kind: 'reg', reg_id: p.reg_id, name: p.name, outlet: p.outlet })),
+    ...cur.walkins.map((w) => ({ kind: 'walk', name: w.name, outlet: w.outlet }))]
+    .filter((x) => attKey(x.name).includes(k));
+}
+function attFilter(name) {
+  const k = attKey(name);
+  const labels = [...document.querySelectorAll('#att-list label[data-nk]')];
+  const hits = k ? labels.filter((l) => l.dataset.nk.includes(k)) : [];
+  labels.forEach((l) => { l.classList.toggle('att-hide', hits.length > 0 && !hits.includes(l)); l.classList.toggle('att-hit', hits.includes(l)); });
+}
+function attTick(regId) {
+  const box = document.querySelector(`#att-list input[data-reg="${CSS.escape(regId)}"]`);
+  $('w-name').value = ''; $('w-outlet').value = ''; $('w-sugg').hidden = true; attFilter('');
+  if (!box) return false;
+  box.closest('label').scrollIntoView({ block: 'nearest' });
+  if (box.disabled) return false; // 這一場還不能記：不能說「已幫你勾起來」
+  box.checked = true; attCount();
+  return true;
+}
 function walkSuggest() {
   ATT_WALK = null; clearTimeout(ATT_T);
   const q = $('w-name').value.trim();
+  attFilter(q);
   if (!q) { $('w-sugg').hidden = true; return; }
+  const dups = attDupes(q);
+  const dupHtml = dups.map((d, i) => `<button type="button" class="sugg-dup" onclick="pickDup(${i})">已在名單：${esc(d.name)}・${esc(d.outlet)}（${d.kind === 'reg' ? '有報名，點一下勾選' : '已補登過'}）</button>`).join('');
+  $('w-sugg').innerHTML = dupHtml; $('w-sugg')._d = dups; $('w-sugg')._m = []; $('w-sugg').hidden = !dups.length;
   const my = ++ROSTER_SEQ;
   ATT_T = setTimeout(async () => {
     try {
       const r = await callJson('GET', 'reg_admin_roster_search', { q });
       if (my !== ROSTER_SEQ || !$('w-sugg')) return;
       const box = $('w-sugg');
-      box.innerHTML = r.matches.map((m, i) => `<button type="button" onclick="pickWalk(${i})">${esc(m.name)}・${esc(m.outlet)}</button>`).join('');
-      box._m = r.matches; box.hidden = !r.matches.length;
+      // 名單上的人如果這一場已經在了（報名者或補登過），只留上面那一行「已在名單」，不再重複列
+      const here = new Set(attDupes(q).map((d) => `${attKey(d.name)}|${attKey(d.outlet)}`));
+      const ms = r.matches.filter((m) => !here.has(`${attKey(m.name)}|${attKey(m.outlet)}`));
+      box.innerHTML = (box._d || []).map((d, i) => `<button type="button" class="sugg-dup" onclick="pickDup(${i})">已在名單：${esc(d.name)}・${esc(d.outlet)}（${d.kind === 'reg' ? '有報名，點一下勾選' : '已補登過'}）</button>`).join('')
+        + ms.map((m, i) => `<button type="button" onclick="pickWalk(${i})">${esc(m.name)}・${esc(m.outlet)}</button>`).join('');
+      box._m = ms; box.hidden = !box.innerHTML;
     } catch (e) { /* 查名單失敗不擋補登 */ }
   }, 250);
+}
+function pickDup(i) {
+  const d = ($('w-sugg')._d || [])[i]; if (!d) return;
+  if (d.kind === 'reg') { toast(attTick(d.reg_id) ? `${d.name} 有報名，已幫你勾起來（記得按「儲存出席」）` : `${d.name} 已在報名名單上`); return; }
+  $('w-name').value = ''; $('w-outlet').value = ''; $('w-sugg').hidden = true; attFilter('');
+  toast(`${d.name} 這一場已經補登過了`);
 }
 function pickWalk(i) {
   const m = $('w-sugg')._m[i]; if (!m) return;
@@ -1236,10 +1296,9 @@ function dlQr(id, name) {
 (function () {
   const p = sessionStorage.getItem('itri_pwd');
   if (!p && STAFF) { document.body.classList.add('staff-mode'); loadList().then(enter).catch(() => relock()); return; }
-  if (p) { PWD = p; loadList().then(enter).catch(() => { sessionStorage.removeItem('itri_pwd'); document.documentElement.classList.remove('auto-login'); }); }
+  if (p) { PWD = p; loadList().then(enter).catch(() => { sessionStorage.removeItem('itri_pwd'); document.documentElement.classList.remove('auto-login'); document.documentElement.classList.remove('mia-nav-pending'); }); }
 })();
 </script>
-<script src="/admin-nav.js"></script>
 <script src="/mia-assistant.js" defer></script>
 </body>
 </html>
