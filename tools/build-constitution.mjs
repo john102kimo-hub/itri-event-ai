@@ -41,7 +41,7 @@ export const REG_MAP = [
   { match: /^已結束的場次說明時間/, ta: ['media', 'public'] },
   { match: /^LINE 回覆長度/, ta: ['media', 'business'] },
   { match: /^主管訓練的提問與講評規則/, ta: ['media', 'business'] },
-  { match: /^機構一般資料/, ta: ['media', 'business', 'public'] },
+  { match: /^機構資料/, ta: ['media', 'business', 'public'] },
   { match: /^同仁用對話交代的回答偏好/, ta: ['media', 'business', 'public'] },
 ];
 

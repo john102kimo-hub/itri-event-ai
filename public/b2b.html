@@ -101,7 +101,7 @@
 </style>
 <!-- 批次 230：分頁裡有登入資料就先留出側欄那一條（空的、沒有連結），驗證過畫上去或失敗拿掉，頁面才不會整片往右跳。見 /admin-nav.js cancelPending -->
 <script data-nav-pending>(function(){try{if(/[?&]code=/.test(location.search))return;if(sessionStorage.getItem('itri_pwd')||localStorage.getItem('itri_b2b_key')||/(^#|&)k=/.test(location.hash)){var de=document.documentElement;de.classList.add('mia-nav-pending');setTimeout(function(){de.classList.remove('mia-nav-pending');},15000);}}catch(e){}})();</script>
-<style>@media (min-width:769px){html.mia-nav-pending{scrollbar-gutter:stable}html.mia-nav-pending body{padding-left:220px}html.mia-nav-pending body::before{content:'';position:fixed;left:0;top:0;bottom:0;width:220px;background:#0a2e22;z-index:10}}@media print{html.mia-nav-pending body{padding-left:0}html.mia-nav-pending body::before{display:none}}</style>
+<style>@media (min-width:769px){html.mia-nav-pending{scrollbar-gutter:stable}html.mia-nav-pending body{padding-left:220px}html.mia-nav-pending body::before{content:'讀取中…';box-sizing:border-box;padding:100px 20px;color:#cfe3da;font-size:14px;position:fixed;left:0;top:0;bottom:0;width:220px;background:#0a2e22;z-index:10}}@media print{html.mia-nav-pending body{padding-left:0}html.mia-nav-pending body::before{display:none}}</style>
 </head>
 <body>
 
