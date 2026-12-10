@@ -853,7 +853,7 @@ function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (e) { /* 存不
 const ROLE_TAIL_RE = /(特派員|攝影記者|記者|編輯|主播|攝影|採訪組|採訪中心|新聞部|同仁|先生|小姐)$/;
 function splitLegacyMedia(raw) {
   const s = String(raw || '').trim().replace(/[\s　]+/g, ' ');
-  if (!s) return { outlet: '', person: '' };
+  if ([...s].length < 2 || /^\d{1,2}\s*[\/／月]\s*\d{1,2}(\s*日)?(\s*[（(].{0,4}[）)])?$/.test(s)) return { outlet: '', person: '' };
   const parts = s.split(' ');
   const rest = parts.slice(1).join(' ');
   // 後面那段要有中文字才當成「人名」：英文媒體名稱本身就有空白（Taipei Times）

@@ -1197,16 +1197,6 @@ function logout() {
 // 行事曆展開／收合偏好（批次 104）
 applyCalOpen(calOpenPref());
 
-// 自動登入（Session 已有密碼）
-const savedPwd = sessionStorage.getItem('itri_pwd');
-if (savedPwd) {
-  state.password = savedPwd;
-  document.getElementById('login-screen').style.display = 'none';
-  document.getElementById('app').style.display = 'block';
-  enterNav();
-  loadAll();
-}
-
 // ── 版本歷程（批次 222）──────────────────────────────────
 // 資料在 /changelog.json（新的在前）。看過哪一版記在 localStorage；讀不到檔就整個不顯示，不打擾。
 const CHANGELOG_SEEN_KEY = 'mia_seen_version';
@@ -2011,10 +2001,11 @@ async function loadAnalytics(opts = {}) {
   if (state.analyticsTab === 'training') return loadTrainingQa();
   const eid = document.getElementById('analytics-event-filter').value;
   const view = document.getElementById('analytics-view');
-  if (!opts.keepLimit) state.qa.limit = 200;
   view.innerHTML = '<div style="text-align:center;padding:60px;color:var(--muted)"><i class="ti ti-loader" style="font-size:32px;display:block;margin-bottom:12px"></i>載入中…</div>';
 
+  // 批次 232：try 要包住所有取用 state 的地方，出錯時畫面要說「載入失敗」，不能停在「載入中…」
   try {
+    if (!opts.keepLimit) state.qa.limit = 200;
     const noTest = document.getElementById('analytics-exclude-test')?.checked;
     const params = new URLSearchParams();
     if (eid) params.set('event_id', eid);
@@ -3586,6 +3577,18 @@ document.getElementById('input-image-file').addEventListener('change', async (e)
   statusEl.textContent = '';
   e.target.value = '';
 });
+
+// ⚠️ 這段一定要放在整支 script 的最後（批次 232）：它會馬上畫出網址 # 指的畫面，放前面的話，
+// 後面才宣告的 state.qa、各種 const 還不存在，直接開 #analytics 會永遠停在「載入中…」。
+// 自動登入（Session 已有密碼）
+const savedPwd = sessionStorage.getItem('itri_pwd');
+if (savedPwd) {
+  state.password = savedPwd;
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  enterNav();
+  loadAll();
+}
 </script>
 <script src="/chips-preview.js"></script>
 <script>
