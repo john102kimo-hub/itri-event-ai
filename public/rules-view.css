@@ -36,3 +36,9 @@
 .rv-draft-text { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 0.85rem; line-height: 1.7; color: #374151; margin: 8px 0; }
 .rv-fill { font: inherit; font-size: 0.85rem; background: #fff; color: #0F7A5F; border: 1px solid #0F9E7A; border-radius: 6px; padding: 6px 16px; cursor: pointer; }
 .rv-common-text { white-space: pre-wrap; background: #f6f8fa; border-radius: 6px; padding: 12px; font-size: 0.9rem; line-height: 1.7; margin: 0 0 8px; }
+/* 機構資料與「所有對象共用」（批次 235） */
+.rv-section { scroll-margin-top: 72px; }
+.rv-textarea.rv-mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.85rem; }
+.rv-shared { border: 1px solid #e5e7eb; border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; }
+.rv-shared summary { cursor: pointer; font-size: 0.9rem; font-weight: 700; }
+.rv-h3 { font-size: 0.95rem; font-weight: 700; margin: 16px 0 4px; }
