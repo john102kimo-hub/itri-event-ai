@@ -1,7 +1,7 @@
 // 批次 229 接線：後台可編輯的回答通則，真的有進到米亞的 prompt
 //   一、LINE（真的 api/line.js，只有 Sheets／LINE／模型是假的）：記者場帶「共通＋媒體」、企業場帶「共通＋業務」，互不混用
 //   二、網頁問答（真的 api/chat.js）：同上；企業場也帶機構一般資料（使用規則換成對客戶的講法），
-//       模型自己另起一行寫的「以上是工研院一般公開資料…」出處行會被拿掉；記者場網頁問答照舊不帶機構資料
+//       模型自己另起一行寫的「以上是工研院一般公開資料…」出處行會被拿掉；記者場網頁問答自批次 236 起也帶（細節在 test-batch236）
 //   三、通則全空：prompt 裡沒有通則那一塊
 import { register } from 'node:module';
 import { createHmac } from 'node:crypto';
@@ -166,7 +166,7 @@ async function chatPart() {
   seed(RULES, ORG);
   const m = await ask('ev', '什麼時候量產？');
   check('★ 網頁記者場：帶「共通」＋「媒體」，不帶「業務」', m.sys.includes(RULE_HEAD) && m.sys.includes('共通甲') && m.sys.includes('媒體乙') && !m.sys.includes('業務丙'), m.sys);
-  check('　 網頁記者場：照舊不帶機構資料（批次 229 只開企業場）', !m.sys.includes('機構一般資料'));
+  check('　 網頁記者場：批次 236 起也帶機構資料，使用規則是對記者的講法', m.sys.includes('機構一般資料') && m.sys.includes('提醒記者向新聞聯絡人確認'), m.sys);
 
   const b = await ask('biz', '工研院在哪？', '工研院總部在新竹縣竹東鎮，這是工研院一般公開資料。\n（以上是工研院一般公開資料，更新日期 2026-11-01）');
   check('★ 網頁企業場：帶「共通」＋「業務」，不帶「媒體」', b.sys.includes('共通甲') && b.sys.includes('業務丙') && !b.sys.includes('媒體乙'), b.sys);
