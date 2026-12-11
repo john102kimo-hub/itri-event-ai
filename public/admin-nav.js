@@ -51,8 +51,6 @@
     },
   ];
   const FOOTER = [
-    // 批次 234：機構資料是所有對象共用的事實，不放在任何一組的通則規範裡
-    { id: 'org-kb', label: '機構資料（共用）', href: '/admin#org-kb', view: 'org-kb', roles: ['admin'] },
     { id: 'constitution', label: '米亞通用憲法與法律', href: '/admin#constitution', view: 'constitution', roles: ['admin'] },
     { id: 'hybrid', label: '雲地混合狀態', href: '/admin#hybrid', view: 'hybrid', roles: ['admin'] },
     { id: 'constitution-public', label: '米亞通用憲法與法律', href: '/rules', roles: ['sales'] },

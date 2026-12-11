@@ -145,14 +145,10 @@ const navWin = {};
 runInNewContext(read('public/admin-nav.js'), { window: navWin, sessionStorage: { removeItem() {} }, location: { replace() {} } });
 const Nav = navWin.MiaNav;
 check('★ 導覽列：雲地混合狀態只給管理員', Nav.footerFor('admin').some((it) => it.id === 'hybrid' && it.label === '雲地混合狀態') && !Nav.footerFor('sales').some((it) => it.id === 'hybrid'));
-check('★ 導覽列：機構資料是共用項目，不在任何一組裡', Nav.footerFor('admin').some((it) => it.id === 'org-kb' && /機構資料/.test(it.label)) && Nav.VIEWS.includes('org-kb'));
+check('　 導覽列沒有獨立的機構資料項目（批次 235 併進憲法頁）', !Nav.footerFor('admin').some((it) => /機構資料/.test(it.label)));
 
 // ═══ 三、通則規範 ═════════════════════════════════════════════════════
 console.log('\n── 三、通則規範 ──');
-const viewRules = idx.slice(idx.indexOf('<div id="view-rules"'), idx.indexOf('<div id="view-org-kb"'));
-const viewOrg = idx.slice(idx.indexOf('<div id="view-org-kb"'), idx.indexOf('<div id="view-hybrid"'));
-check('★ 機構資料有自己的一頁，通則規範頁裡沒有它', /id="input-org-kb"/.test(viewOrg) && !/org-kb/.test(viewRules));
-check('　 進機構資料頁才載入', /if \(name === 'org-kb'\) loadOrgKb\(\);/.test(idx));
 
 const { build } = await import('../tools/build-rule-drafts.mjs');
 const { RULES_MAX_LEN } = await import('../lib/answer-rules.js');
@@ -196,8 +192,8 @@ function renderTa(ta, over = {}) {
 for (const ta of ['media', 'business', 'public']) {
   const { el, text } = renderTa(ta);
   const heads = find(el, (n) => n.tag === 'h2').map((n) => n.textContent);
-  const order = ['適用對象與管道', '共通規範', '通則（可編輯）', 'AI 憲法'].map((k) => heads.findIndex((x) => x.includes(k)));
-  check(`★ ${ta}：版面順序＝適用對象 → 共通 → 自己的 → …→ AI 憲法（最後）`, order.every((n, i) => n >= 0 && (i === 0 || n > order[i - 1])) && order[3] === heads.length - 1, heads.join('｜'));
+  const order = ['通則（可編輯）', '所有對象共用', '法規'].map((k) => heads.findIndex((x) => x.includes(k)));
+  check(`★ ${ta}：版面順序＝自己的通則 → 所有對象共用 → 法規（批次 235）`, order.every((n, i) => n === i), heads.join('｜'));
   check(`　 ${ta}：顯示共通規範內容、寫明衝突以憲法為準、有建議稿（尚未套用）`, text.includes('共通那一句') && text.includes('跟憲法衝突時以憲法為準') && text.includes('建議稿（尚未套用）'));
 }
 check('★ 廠商／一般民眾：仍寫明還沒接上、不會生效', /先存著/.test(renderTa('public').text));

@@ -72,9 +72,11 @@ check('★ 預擬版的「【待填】」條目：存得進去，統計分開列
 
 // 後台頁面
 const html = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
-check('後台頁面：「記者與邀訪」有機構資料編輯區，載入與儲存打 org_kb／org_kb_save，並列出過期與沒標日期的條目',
-  html.includes('id="input-org-kb"') && html.includes('/api/events?action=org_kb') && html.includes("action: 'org_kb_save'") && html.includes('超過 180 天沒更新') && html.includes('沒標更新日期') && html.includes('米亞不會使用') && /loadOrgKb\(\)/.test(html));
-check('　 頁面上限寫的跟後端一致（6000）', /ORG_KB_LIMIT = 6000/.test(html));
+// 批次 235 起編輯區併進「米亞通用憲法與法律」頁，畫面在 rules-view.js、讀寫在 index.html（行為面見 test-batch235）
+const view = fs.readFileSync(path.join(ROOT, 'public/rules-view.js'), 'utf8');
+check('後台頁面：有機構資料編輯區，載入與儲存打 org_kb／org_kb_save，並列出過期與沒標日期的條目',
+  view.includes("'input-org-kb'") && html.includes('/api/events?action=org_kb') && html.includes("action: 'org_kb_save'") && view.includes('超過 180 天沒更新') && view.includes('沒標更新日期') && view.includes('米亞不會使用'));
+check('　 頁面上限用後端回的數字，不另外寫死', /limit: d\.stats\.limit/.test(html) && view.includes('org.limit') && !/6,?000/.test(view));
 
 console.log(`\n${fail ? '❌' : '✅'} 批次 198（機構資料・後台）測試：${pass} 通過，${fail} 失敗`);
 process.exit(fail ? 1 : 0);
