@@ -90,7 +90,7 @@ check('　 頁面本身也標 noindex', /<meta name="robots" content="noindex,no
 check('★ 不要密碼、不打 API（只讀靜態 constitution.json）', !/itri_pwd|\/api\//.test(rulesHtml + rv) && /fetch\('\/constitution\.json'/.test(rv));
 check('　 ?ta= 只認白名單，其他一律回整部憲法', /MiaRules\.TA\.includes\(ta\)/.test(rulesHtml));
 check('　 畫面只用 textContent（不插 HTML）', !/\.innerHTML\s*=|insertAdjacentHTML\(|document\.write\(/.test(rulesHtml + rv));
-check('　 回答偏好那一節只在有傳資料時畫（細節在 test-batch223-prefs.mjs）', /if \(prefs === undefined\) return;/.test(rv));
+check('　 回答偏好那一節只在有傳資料時畫（細節在 test-batch223-prefs.mjs）', /if \(prefs !== undefined\) \{/.test(rv));
 
 /* ───────── 六、各頁接上導覽（方向三）───────── */
 console.log('\n── 六、各頁接上導覽 ──');

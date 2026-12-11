@@ -31,3 +31,8 @@
   .rv-meta { grid-template-columns: 1fr; gap: 0; }
   .rv-meta dd { margin-bottom: 8px; }
 }
+.rv-draft { border: 1px dashed #d1d5db; border-radius: 6px; padding: 8px 12px; margin: 0 0 12px; }
+.rv-draft summary { cursor: pointer; font-size: 0.9rem; font-weight: 700; color: #92400e; }
+.rv-draft-text { white-space: pre-wrap; word-break: break-word; font: inherit; font-size: 0.85rem; line-height: 1.7; color: #374151; margin: 8px 0; }
+.rv-fill { font: inherit; font-size: 0.85rem; background: #fff; color: #0F7A5F; border: 1px solid #0F9E7A; border-radius: 6px; padding: 6px 16px; cursor: pointer; }
+.rv-common-text { white-space: pre-wrap; background: #f6f8fa; border-radius: 6px; padding: 12px; font-size: 0.9rem; line-height: 1.7; margin: 0 0 8px; }

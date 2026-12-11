@@ -510,6 +510,10 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
 .search-input:focus { border-color:var(--primary); }
 
 /* 手機底部選單的「更多」 */
+.hybrid-table { width:100%; border-collapse:collapse; font-size:0.85rem; }
+.hybrid-table th, .hybrid-table td { text-align:left; vertical-align:top; padding:8px 10px; border-bottom:1px solid var(--border); }
+.hybrid-table td:first-child, .hybrid-table td:last-child { white-space:nowrap; }
+.hybrid-table tr.hybrid-sensitive td:first-child, .hybrid-table tr.hybrid-sensitive td:last-child { font-weight:700; color:#b42318; }
 .nav-more-btn { display:none; }
 
 /* 響應式 */
@@ -754,18 +758,28 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
           <p class="rv-crumb" id="rules-crumb"></p>
           <h1 id="rules-title">通則規範</h1>
         </div>
-        <button class="btn btn-outline" id="org-kb-jump" style="display:none" onclick="document.getElementById('org-kb-block').scrollIntoView({behavior:'smooth'})">↓ 機構資料</button>
       </div>
       <div class="content"><div class="rv-page" id="rules-body" aria-live="polite"></div>
-        <!-- 批次 230（朱朱 12/09）：機構資料從「記者與邀訪」搬到媒體的「通則規範」，跟回答規則放在一起。
-             放在 #rules-body 外面：那一塊每次切換都整個重畫，放裡面會被清掉。只有 rules-media 才顯示。 -->
-        <div class="section-block" id="org-kb-block" style="display:none">
+      </div>
+    </div>
+
+    <!-- 批次 234：機構資料是所有對象（媒體、企業客戶）共用的事實，從媒體的通則規範頁搬出來自己一頁 -->
+    <div id="view-org-kb" style="display:none">
+      <div class="topbar">
+        <div>
+          <p class="rv-crumb">所有對象共用</p>
+          <h1>機構資料</h1>
+        </div>
+      </div>
+      <div class="content">
+        <p class="form-hint" style="margin-bottom:16px">這裡放「工研院在哪」「有幾個所、中心」「採訪怎麼申請」這類<b>事實</b>。回答方式的要求請寫在各對象的「通則規範」。</p>
+        <div class="section-block" id="org-kb-block">
           <div class="section-header">
-            <h2><i class="ti ti-building"></i> 機構資料：工研院一般公開資料（沒綁定活動、或問題超出活動內容時使用）</h2>
+            <h2><i class="ti ti-building"></i> 工研院一般公開資料</h2>
             <button class="btn btn-primary" onclick="saveOrgKb()"><i class="ti ti-device-floppy"></i> 儲存機構資料</button>
           </div>
           <div class="form-hint" style="margin-bottom:12px">
-            記者沒綁定任何一場活動、問「怎麼申請採訪」「工研院有幾個所」這類機構本身的事時，米亞只根據這份資料回答，並註明出處與更新日期；綁定某一場時，這一場的資料沒寫到才會用（企業場與聲明稿類敏感場次不用）。<br>
+            記者沒綁定任何一場活動、問「怎麼申請採訪」「工研院有幾個所」這類機構本身的事時，米亞只根據這份資料回答，並註明出處與更新日期；綁定某一場時，這一場的資料沒寫到才會用。企業場（客戶專屬問答頁與企業場的 LINE 問答）也會用；聲明稿類敏感場次不用，記者場的網頁問答目前也不帶。<br>
             <b>每一條一行，開頭寫更新日期</b>，後面用「｜」接內容，例如 <code>2026-05-01｜採訪申請：請洽傳播處新聞聯絡人，電話…</code>。同一條要換行，下一行直接接著寫（不用日期）。<b>不要放</b>會變的數字、規則、未公開的東西。上限 6,000 字。<br>
             超過 180 天沒更新、或沒標日期的條目，下面會列出來；過期的機構資料等於替工研院講錯話，請定期複查。
           </div>
@@ -775,6 +789,33 @@ details.adv[open] > summary { border-bottom:1px solid var(--border); margin-bott
         </div>
       </div>
     </div>
+
+    <!-- 批次 234：雲地混合狀態（唯讀，資料由 /api/events?action=hybrid_status；不回任何網址） -->
+    <div id="view-hybrid" style="display:none">
+      <div class="topbar">
+        <div>
+          <p class="rv-crumb">系統與資安</p>
+          <h1>雲地混合狀態</h1>
+        </div>
+      </div>
+      <div class="content">
+        <div class="section-block">
+          <div class="section-header"><h2><i class="ti ti-server"></i> 地端模型</h2></div>
+          <p style="font-size:1.1rem;font-weight:700;margin-bottom:8px" id="hybrid-local" aria-live="polite">讀取中…</p>
+          <p>分級與接口已備好、預設關閉；目前沒有功能把資料送地端，所有模型呼叫走雲端。院內主機到位後，機敏資料只送地端。</p>
+          <p class="form-hint" style="margin-top:8px">現況：所有資料（含機敏）仍在雲端的 Google 試算表。下表的「只放地端」是目標。</p>
+        </div>
+        <div class="section-block">
+          <div class="section-header"><h2><i class="ti ti-table"></i> 資料分級</h2></div>
+          <p class="form-hint" style="margin-bottom:12px">一張試算表分頁的等級，等於它裡面最敏感那一欄的等級。<b>機敏＝只放地端（目標）</b>。標「含憑證欄位」的欄位（編輯碼、連結金鑰）不送任何模型。<br>
+            <a href="https://github.com/john102kimo-hub/itri-event-ai/blob/main/docs/architecture/hybrid-cloud-onprem.md" target="_blank" rel="noopener">雲端／地端混用架構文件 ↗</a></p>
+          <div style="overflow-x:auto"><table class="hybrid-table">
+            <thead><tr><th>等級</th><th>分頁</th><th>說明</th><th>目標存放位置</th></tr></thead>
+            <tbody id="hybrid-rows"></tbody>
+          </table></div>
+        </div>
+      </div>
+    </div><!-- /view-hybrid -->
 
     <div id="view-contacts" style="display:none">
       <div class="topbar">
@@ -1274,7 +1315,7 @@ function showView(name) {
   const views = (window.MiaNav && MiaNav.VIEWS) || ['events', 'analytics', 'contacts'];
   if (!views.includes(name)) name = 'events';
   const box = (name === 'constitution' || name.startsWith('rules-')) ? 'rules' : name;
-  ['events','analytics','contacts','rules'].forEach(v => {
+  ['events','analytics','contacts','rules','org-kb','hybrid'].forEach(v => {
     document.getElementById(`view-${v}`).style.display = v === box ? 'block' : 'none';
   });
   document.querySelectorAll('.nav-item[data-view]').forEach(el => {
@@ -1288,9 +1329,8 @@ function showView(name) {
   window.scrollTo?.(0, 0);
   if (name === 'analytics') loadAnalytics();
   if (name === 'contacts') { loadContactsDirectory(); loadRoster(); }
-  document.getElementById('org-kb-block').style.display = name === 'rules-media' ? 'block' : 'none';
-  document.getElementById('org-kb-jump').style.display = name === 'rules-media' ? '' : 'none';
-  if (name === 'rules-media') loadOrgKb();
+  if (name === 'org-kb') loadOrgKb();
+  if (name === 'hybrid') loadHybridStatus();
   if (box === 'rules') loadRulesView(name);
 }
 // 切畫面走網址的 #（重新整理、上一頁都回得到同一個畫面）；已經在那個畫面就直接重畫
@@ -1311,7 +1351,9 @@ function enterNav() {
 window.addEventListener('hashchange', () => { if (state.password) showView(viewFromHash()); });
 
 // ── 通則規範與 AI 憲法（批次 223，唯讀；資料是 docs/constitution.md 產生的 /constitution.json）──
+let rulesSeq = 0;
 function loadRulesView(name) {
+  const seq = ++rulesSeq;
   const ta = name === 'constitution' ? '' : name.slice('rules-'.length);
   const body = document.getElementById('rules-body');
   const label = { media: '媒體', business: '業務', public: '廠商／一般民眾' }[ta] || '';
@@ -1323,10 +1365,15 @@ function loadRulesView(name) {
   const prefs = ta ? authedFetch('/api/events?action=answer_prefs').then((r) => r.ok ? r.json() : null).then((d) => (d && Array.isArray(d.prefs) ? d.prefs : null)).catch(() => null) : Promise.resolve(undefined);
   // 批次 229：可編輯的通則（共通＝憲法那頁；其餘＝各對象那頁）。讀不到就退回唯讀，不擋整頁。
   const rules = authedFetch('/api/events?action=answer_rules').then((r) => r.ok ? r.json() : null).catch(() => null);
-  Promise.all([MiaRules.load(), prefs, rules]).then(([data, list, rr]) => {
+  // 批次 234：建議稿（只放進畫面給管理員看，按「帶入編輯框」＋「儲存」才會生效）
+  const drafts = ta ? fetch('/answer-rules-draft.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null);
+  Promise.all([MiaRules.load(), prefs, rules, drafts]).then(([data, list, rr, dr]) => {
+    if (seq !== rulesSeq) return; // 已經切到別頁：舊結果不要蓋掉現在的畫面
     const key = ta || 'common';
     const edit = rr && rr.rules ? {
-      text: rr.rules[key] || '', updated: (rr.updated || {})[key] || '', maxLen: rr.max_len || 1500, orgHref: ta === 'media' ? '' : '#rules-media', // 批次 230：機構資料編輯區在媒體通則規範那一頁的下方（那一頁自己就有，不用再放連結）
+      text: rr.rules[key] || '', updated: (rr.updated || {})[key] || '', maxLen: rr.max_len || 1500, orgHref: '#org-kb', // 批次 234：機構資料自己一頁
+      common: rr.rules.common || '',
+      draft: (ta && dr && dr.drafts && dr.drafts[ta]) || '',
       onSave: async (text) => {
         const res = await authedFetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'answer_rules_save', ta: key, content: text }) });
         const d = await res.json().catch(() => ({}));
@@ -1336,6 +1383,29 @@ function loadRulesView(name) {
     } : null;
     if (ta) MiaRules.renderTa(body, data, ta, list, edit); else MiaRules.renderConstitution(body, data, edit);
   }).catch(() => { body.textContent = '讀不到規則資料，請重新整理再試一次。'; });
+}
+
+// ── 雲地混合狀態（批次 234，唯讀）──────────────────────────
+async function loadHybridStatus() {
+  const state_ = document.getElementById('hybrid-local');
+  const rows = document.getElementById('hybrid-rows');
+  state_.textContent = '讀取中…';
+  try {
+    const res = await authedFetch('/api/events?action=hybrid_status');
+    const d = await res.json();
+    if (!res.ok) throw new Error(d.error || '讀取失敗');
+    state_.textContent = d.local_configured ? '地端模型：已設定（目前沒有功能使用）' : '地端模型：未設定，全部走雲端';
+    const where = Object.fromEntries(d.levels.map((l) => [l.level, l.level === '機敏' ? '只放地端（目標）' : l.storage.join('或')]));
+    rows.replaceChildren(...d.tables.map((t) => {
+      const tr = document.createElement('tr');
+      if (t.level === '機敏') tr.className = 'hybrid-sensitive';
+      const cells = [t.level, t.sheet + (t.book === 'b2b' ? '（企業洽案）' : ''), t.why + (t.credentials ? '（含憑證欄位）' : ''), where[t.level]];
+      for (const text of cells) { const td = document.createElement('td'); td.textContent = text; tr.appendChild(td); }
+      return tr;
+    }));
+  } catch (e) {
+    state_.textContent = '讀不到狀態：' + e.message;
+  }
 }
 
 // ── 全域技術窗口分工 ──────────────────────────────────────

@@ -2,7 +2,7 @@
 
 撰寫：2026-12-08（批次 228）。這份是**設計與分級**，不是已上線的功能：
 
-- **已經做到的**：本文第一、二節的分級；程式版分級表 [`lib/data-class.js`](../../lib/data-class.js) 與選路接口 [`lib/llm-route.js`](../../lib/llm-route.js)，有測試把關（[`test/test-data-class.mjs`](../../test/test-data-class.mjs)）。兩支都**預設關閉，目前沒有任何既有程式呼叫它們**，正式站行為不變。
+- **已經做到的**：本文第一、二節的分級；程式版分級表 [`lib/data-class.js`](../../lib/data-class.js) 與選路接口 [`lib/llm-route.js`](../../lib/llm-route.js)，有測試把關（[`test/test-data-class.mjs`](../../test/test-data-class.mjs)）。兩支都**預設關閉，目前沒有任何功能用它們決定資料或模型呼叫的去處**。批次 234 起，後台「雲地混合狀態」頁（管理員限定、唯讀）讀分級表並顯示地端「有沒有設定」（`lib/hybrid-status.js`，不顯示網址、不選路、不呼叫模型）。
 - **還是目標的**：地端閘道、地端模型、資料搬到院內。第三、四節寫怎麼做、每一步怎麼退回。
 
 現況一句話：所有資料在 Google 試算表（雲端），模型呼叫走 Anthropic、Google Gemini 等雲端服務。每一次呼叫送出什麼，見 [`docs/security/ai-data-flow.md`](../security/ai-data-flow.md)。

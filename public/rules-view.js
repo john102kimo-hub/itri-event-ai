@@ -6,7 +6,8 @@
 //   MiaRules.load()                                     → Promise<data>
 //   MiaRules.renderConstitution(el, data, edit?)        → 憲法／法律・共通（可編輯）／系統內建法規／法案
 //   MiaRules.renderTa(el, data, 'business', prefs, edit?) → 這個對象的通則（可編輯）＋機構資料入口＋內建法規＋回答偏好
-//   edit：{ text, updated, maxLen, onSave(text) → Promise<{updated}> , orgHref? }；沒傳就只能看
+//   edit：{ text, updated, maxLen, onSave(text) → Promise<{updated}> , orgHref?, common?, draft? }；沒傳就只能看
+//   draft（批次 234）：建議稿。「帶入編輯框」只改編輯框，要再按儲存才會生效。
 //
 // 全部用 textContent 寫入，不用 innerHTML（條文是資料）。
 (function () {
@@ -87,7 +88,28 @@
     const bar = h('div', 'rv-editbar');
     bar.append(save, count, status);
     s.append(label, ta, bar, h('p', 'rv-soft', SOFT_NOTE + (edit.updated ? `　上次修改：${edit.updated}` : '')));
+    if (edit.draft) s.insertBefore(draftBox(edit, ta, () => { meta(); status.textContent = '已帶入建議稿，尚未儲存'; }), label);
     return s;
+  }
+
+  // 建議稿（批次 234）。這顆按鈕**只改編輯框**，不呼叫 onSave、不打任何 API——評審實測前正式回答不能悄悄改掉。
+  function draftBox(edit, ta, onFill) {
+    const draft = edit.draft.trim();
+    // 還沒接上管道的對象，存了也沒有套用
+    const applied = !edit.notWired && (edit.text || '').trim() === draft;
+    const box = h('details', 'rv-draft');
+    box.setAttribute('open', '');
+    const fill = h('button', 'rv-fill', '帶入編輯框');
+    fill.type = 'button';
+    fill.addEventListener('click', () => {
+      const cur = ta.value.trim();
+      if (cur && cur !== draft && !confirm('編輯框裡已經有內容，要用建議稿取代嗎？（按「儲存」之前不會生效）')) return;
+      ta.value = draft;
+      onFill();
+      ta.focus();
+    });
+    box.append(h('summary', '', applied ? '建議稿（目前套用中）' : '建議稿（尚未套用）'), h('pre', 'rv-draft-text', draft), fill);
+    return box;
   }
 
   function renderConstitution(el, data, edit) {
@@ -126,7 +148,7 @@
 
   // 共通「事實」（工研院在哪、有幾個所中心）不寫在規範裡，放機構一般資料（朱朱 12/08 問到）
   function orgSection(href) {
-    const s = section('共通資料：機構資料', '「工研院在哪」「有幾個所、中心」「總機幾號」這類事實，不寫在規範裡，放在機構資料：記者問答與企業場都會參考。');
+    const s = section('共通資料：機構資料', '「工研院在哪」「有幾個所、中心」「總機幾號」這類事實，不寫在規範裡，放在機構資料：LINE 問答與企業場都會參考。');
     const a = h('a', 'rv-link', '去編輯機構資料');
     a.href = href;
     s.append(a);
@@ -143,27 +165,65 @@
   // 還沒有獨立問答管道的對象：存得起來，但還不會送給模型（畫面要講清楚，不能讓人以為已經生效）
   const NOT_WIRED = { public: '目前米亞還沒有專門回答廠商／一般民眾的管道（他們從記者網頁或企業頁問，套用的是媒體或業務那份）。這份先存著，接上管道後就會生效。' };
 
+  // 每一份規範適用誰、從哪個管道來（批次 234）。對照 api/chat.js、lib/line-reporter.js 選哪一份的規則：企業場用 business，其餘一律 media。
+  const SCOPE = {
+    media: { who: '記者。其他人在一般（非企業）場次提問，也套用這一份。', via: 'LINE 官方帳號「米亞」、網頁活動問答頁。' },
+    business: { who: '企業客戶。', via: '客戶專屬問答頁（網頁）、企業說明會場次的問答、企業場的 LINE 問答。' },
+    public: { who: '廠商與一般民眾。', via: '目前沒有專屬管道：他們從 LINE 或網頁問，套用的是「媒體」那一份（企業場套用「業務」）。這一份先存著，不會送給模型。' },
+  };
+
+  function scopeSection(ta) {
+    const s = section('適用對象與管道');
+    const dl = h('dl', 'rv-meta');
+    dl.append(h('dt', '', '適用'), h('dd', '', SCOPE[ta].who), h('dt', '', '管道'), h('dd', '', SCOPE[ta].via));
+    s.append(dl);
+    return s;
+  }
+
+  // 共通規範在各對象頁唯讀顯示；要改到「米亞通用憲法與法律」那一頁改（只有一個編輯處，不會兩邊不一致）
+  function commonSection(edit) {
+    const s = section('共通規範（所有對象都適用）');
+    if (!edit) { s.append(h('p', 'rv-next', '共通規範由同仁在後台維護，登入後台才看得到內容。')); return s; }
+    const text = (edit.common || '').trim();
+    s.append(h('p', text ? 'rv-common-text' : 'rv-next', text || '目前還沒有寫共通規範。'));
+    const a = h('a', 'rv-link', '到「米亞通用憲法與法律」修改共通規範');
+    a.href = '#constitution';
+    s.append(a);
+    return s;
+  }
+
+  function constitutionSection(n, href) {
+    const s = section('AI 憲法', `另有 ${n} 條憲法適用這個對象，由程式保證。這份規範跟憲法衝突時以憲法為準。`);
+    const a = h('a', 'rv-link', '看米亞通用憲法與法律');
+    a.href = href;
+    s.append(a);
+    return s;
+  }
+
   function renderTa(el, data, ta, prefs, edit) {
     if (!TA.includes(ta)) throw new Error('不認得的對象');
     const labels = data.ta_label || {};
     el.replaceChildren();
-    const mine = data.articles.filter((a) => a.ta.includes(ta));
-    el.append(h('p', 'rv-intro', `給${labels[ta]}的回答通則。另外有 ${mine.length} 條憲法適用這個對象，由程式保證，在左下角「米亞通用憲法與法律」。`));
+    el.append(scopeSection(ta), commonSection(edit));
+    if (edit && edit.orgHref) el.append(orgSection(edit.orgHref));
     if (edit) {
-      const box = editorBox(`${labels[ta]}通則（可編輯）`, '只套用在這個對象；對所有對象都適用的，寫在「米亞通用憲法與法律」的共通通則。', edit, TA_HINT[ta]);
+      const box = editorBox(`${labels[ta]}通則（可編輯）`, '只套用在這個對象；對所有對象都適用的寫在共通規範。',
+        { ...edit, notWired: !!NOT_WIRED[ta] }, TA_HINT[ta]);
       if (NOT_WIRED[ta]) box.insertBefore(h('p', 'rv-warn', NOT_WIRED[ta]), box.querySelector('textarea'));
       el.append(box);
-      if (edit.orgHref) el.append(orgSection(edit.orgHref));
     }
     const s2 = section('法規（系統內建）', '寫在程式的提示詞或設定裡，規則本身要改程式（括號裡寫了資料內容在哪裡改）。偶爾沒照做不至於出事。');
     s2.append(regulationList(data.regulations.filter((r) => r.ta.includes(ta)).map((r) => r.text)));
     el.append(s2);
-    if (prefs === undefined) return;
-    const s3 = section('同仁交代的回答偏好', '同仁在 LINE 職員模式交代米亞的語氣偏好，全站通用、每一次回答都會帶上。這裡只能看；要改請在 LINE 對米亞說「忘記…」。');
-    if (prefs === null) s3.append(h('p', 'rv-next', '讀不到回答偏好，請重新整理再試一次。'));
-    else if (!prefs.length) s3.append(h('p', 'rv-next', '目前沒有生效中的偏好。在 LINE 進入職員模式、對米亞說「記住：回答再短一點」這類話，確認後就會出現在這裡。'));
-    else s3.append(regulationList(prefs.map((p) => p.text)));
-    el.append(s3);
+    // /rules 沒有權限讀回答偏好（prefs === undefined）→ 那一節整個不畫
+    if (prefs !== undefined) {
+      const s3 = section('同仁交代的回答偏好', '同仁在 LINE 職員模式交代米亞的語氣偏好，全站通用、每一次回答都會帶上。這裡只能看；要改請在 LINE 對米亞說「忘記…」。');
+      if (prefs === null) s3.append(h('p', 'rv-next', '讀不到回答偏好，請重新整理再試一次。'));
+      else if (!prefs.length) s3.append(h('p', 'rv-next', '目前沒有生效中的偏好。在 LINE 進入職員模式、對米亞說「記住：回答再短一點」這類話，確認後就會出現在這裡。'));
+      else s3.append(regulationList(prefs.map((p) => p.text)));
+      el.append(s3);
+    }
+    el.append(constitutionSection(data.articles.filter((a) => a.ta.includes(ta)).length, edit ? '#constitution' : '/rules'));
   }
 
   const api = { load, renderConstitution, renderTa, TA, SOFT_NOTE };

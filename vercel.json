@@ -100,7 +100,7 @@
       ]
     },
     {
-      "source": "/(reg-status|reg-status\\.html|impact|impact\\.html|staff|staff\\.html|changelog\\.json|constitution\\.json|rules|rules\\.html)(/*)",
+      "source": "/(reg-status|reg-status\\.html|impact|impact\\.html|staff|staff\\.html|changelog\\.json|constitution\\.json|answer-rules-draft\\.json|rules|rules\\.html)(/*)",
       "headers": [
         {
           "key": "X-Robots-Tag",

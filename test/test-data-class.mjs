@@ -86,18 +86,21 @@ check('認不得的等級在有地端時走地端（不會誤送雲端）', choo
 }
 
 console.log('\n── 四、預設關閉：沒有既有程式用它 ──');
+// 唯一例外（批次 234）：後台唯讀狀態卡讀分級表、借 parseLocalUrl() 判斷有沒有設定；不選路、不呼叫模型
+const STATUS_CARD = 'lib/hybrid-status.js';
 const users = [];
 for (const d of ['api', 'lib', 'public']) {
   const walk = (dir) => {
     for (const e of fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true })) {
       const p = `${dir}/${e.name}`;
       if (e.isDirectory()) walk(p);
-      else if (/\.(js|mjs|html)$/.test(e.name) && p !== 'lib/llm-route.js' && /data-class(\.js)?['"]|llm-route(\.js)?['"]/.test(fs.readFileSync(path.join(ROOT, p), 'utf8'))) users.push(p);
+      else if (/\.(js|mjs|html)$/.test(e.name) && p !== 'lib/llm-route.js' && p !== STATUS_CARD && /data-class(\.js)?['"]|llm-route(\.js)?['"]/.test(fs.readFileSync(path.join(ROOT, p), 'utf8'))) users.push(p);
     }
   };
   walk(d);
 }
 check('api／lib／public 沒有任何檔案 import data-class 或 llm-route（只有 llm-route 自己用 data-class）', users.length === 0, users.join(', '));
+check('狀態卡只讀不選路：不用 chooseEndpoint、不連線', !/chooseEndpoint|fetch\(/.test(fs.readFileSync(path.join(ROOT, STATUS_CARD), 'utf8')));
 
 console.log(`\n${pass} 過、${fail} 失敗`);
 if (fail) process.exit(1);
