@@ -10,7 +10,7 @@ import { codeMatches, isAdminPassword, passwordFrom, authBlocked, authFailed, to
 import { MEDIA_STAFF } from '../lib/media-name.js';
 import { isBusinessEvent, guardBusinessAnswer, blockedReplyWithInquiry } from '../lib/audience.js';
 import { getRulesBlock } from '../lib/answer-rules.js';
-import { getOrgBlock, stripOrgSourceNote } from '../lib/org-kb.js';
+import { getOrgBlock, stripOrgSourceNote, createOrgNoteStripper } from '../lib/org-kb.js';
 import { isSensitiveEvent } from '../lib/sensitive-event.js';
 import { openInquiryLink } from '../lib/b2b.js';
 import { toTraditionalTW, createTraditionalStream, ZH_TW_RULE } from '../lib/zh-tw.js';
@@ -306,6 +306,7 @@ export default async function handler(req, res) {
   let reply = '';
   let logCtx = null;
   let zh = null;
+  let orgStrip = null; // 串流時拿掉機構資料出處行的過濾器（批次 236）
   try {
     // 先把 Google 的 access token 熱起來（不 await），讓它跟模型生成平行跑；
     // 等到最後要寫 qa_log 時 token 通常已經備妥，省下一趟 OAuth 往返。
@@ -341,11 +342,12 @@ export default async function handler(req, res) {
     const business = isBusinessEvent(event);
     // 企業場（批次 119）：有設 ANTHROPIC_API_KEY_BUSINESS 就用那一把，費用與每月上限跟記者那邊分開（見 lib/line-runtime.js askAnthropic()）
     const businessKey = business && !!process.env.ANTHROPIC_API_KEY_BUSINESS;
-    // 批次 229：後台可編輯的通則規範（共通＋媒體或業務那份）；企業場另外帶機構資料（朱朱 12/08：客戶問「工研院在哪」要答得出來）。
-    // 都是空的時候 systemPrompt 逐 byte 跟以前一樣。記者場的網頁版維持不帶機構資料（LINE 版本來就有）。
+    // 批次 229：後台可編輯的通則規範（共通＋媒體或業務那份）。批次 236：機構資料比照 LINE（lib/line-reporter.js answerQuestion()）
+    // 一般場、企業場、活動前都帶，只有敏感場次不帶（朱朱 12/11：網頁問「怎麼申請參訪」要答得出來）。兩者都空時 systemPrompt 逐 byte 跟以前一樣。
     const rulesBlock = await getRulesBlock(business ? 'business' : 'media');
     // 機構資料的使用規則是寫給記者場的（「提醒記者向新聞聯絡人確認」）；企業場換成客戶看得懂的對象
-    const orgBlock = (business && !isSensitiveEvent(event)) ? (await getOrgBlock()).replace('提醒記者向新聞聯絡人確認', '提醒對方向業務窗口確認') : '';
+    let orgBlock = isSensitiveEvent(event) ? '' : await getOrgBlock();
+    if (business) orgBlock = orgBlock.replace('提醒記者向新聞聯絡人確認', '提醒對方向業務窗口確認');
     const systemPrompt = systemPromptFor(event) + orgBlock + (rulesBlock ? '\n' + rulesBlock : '');
     const basicsBlock = formatEventBasics(event);
     const question = [...trimmed].reverse().find(m => m.role === 'user')?.content || '';
@@ -417,9 +419,9 @@ export default async function handler(req, res) {
         reply = toTraditionalName(refusalReply({ contact: event.press_contact, english: looksEnglish(question) }));
       } else {
         reply = toTraditionalTW(text) || '抱歉，無法取得回應。';
+        // 帶了機構資料：模型自己補的「（以上是工研院一般公開資料，更新日期…）」那一行拿掉（同 LINE，批次 208），在下面兩道出口檢查之前
+        if (orgBlock && text) reply = stripOrgSourceNote(reply);
         if (business && text) {
-          // 批次 229：企業場開始帶機構資料；模型自己補的「（以上是工研院一般公開資料，更新日期…）」那一行拿掉（同 LINE，批次 208）
-          if (orgBlock) reply = stripOrgSourceNote(reply);
           const modelReply = reply; // 語言要照模型原本那則答案判斷（固定回覆是中文，用它判斷英文提問會變中文）
           const guarded = guardBusinessAnswer(modelReply, event);
           reply = guarded.text;
@@ -453,11 +455,20 @@ export default async function handler(req, res) {
     const decoder = new TextDecoder();
     // 繁體出口的串流版：模型的每一小段先進這裡，湊到標點才轉換、才送出（見 lib/zh-tw.js）
     zh = createTraditionalStream();
-    const send = (t) => {
+    const write = (t) => {
       if (!t) return;
       reply += t;
       res.write(`data: ${JSON.stringify({ t })}\n\n`);
       res.flush?.();
+    };
+    // 帶了機構資料時，繁體轉換器吐出的字再過一道出處行過濾；沒帶就跟以前一樣直接送
+    if (orgBlock) orgStrip = createOrgNoteStripper();
+    const send = (t) => write(orgStrip ? orgStrip.push(t) : t);
+    const finishOrgStrip = () => {
+      if (!orgStrip) return;
+      const tail = orgStrip.flush();
+      orgStrip = null;
+      write(tail);
     };
     let buf = '';
     let brokenMidway = false;
@@ -503,10 +514,12 @@ export default async function handler(req, res) {
     if (refused) {
       logRefusal('網頁問答', CHAT_MODEL, refusal, { eventId: event_id });
       const english = looksEnglish(question);
+      orgStrip = null; // 過濾器裡扣著的半行也是被攔下的半截輸出，一起丟掉
       if (!reply) {
         // 輸出前就被攔下：一個字都還沒送出去，可以換成 Sonnet 非串流重答，成功就照常用串流格式送出
         const redo = await retryRefusedOnSonnet({ requestBody, key, startedAt, usageWhere: '網頁問答', eventId: event_id });
         zh = createTraditionalStream(); // 舊的那條還囤著被攔下的半截字，換一條乾淨的
+        if (orgBlock) orgStrip = createOrgNoteStripper();
         if (redo) {
           send(zh.push(redo));
           send(zh.flush());
@@ -520,6 +533,8 @@ export default async function handler(req, res) {
         fixedTail = true;
       }
     }
+
+    finishOrgStrip(); // 要在判斷有沒有答出來、送中斷說明與 {done:true} 之前
 
     if (brokenMidway) {
       res.write(`data: ${JSON.stringify({ error: reply ? STREAM_BROKEN_MSG : friendlyApiError(529) })}\n\n`);
@@ -545,7 +560,8 @@ export default async function handler(req, res) {
     if (res.headersSent) {
       try {
         // 還囤在繁體轉換器裡、沒來得及送出的那幾個字，先送完再說明中斷
-        const tail = zh ? zh.flush() : '';
+        let tail = zh ? zh.flush() : '';
+        if (orgStrip) tail = orgStrip.push(tail) + orgStrip.flush();
         if (tail) { reply += tail; res.write(`data: ${JSON.stringify({ t: tail })}\n\n`); }
         res.write(`data: ${JSON.stringify({ error: reply ? STREAM_BROKEN_MSG : '伺服器錯誤，請稍後再試。' })}\n\n`);
         res.write(`data: ${JSON.stringify({ done: true })}\n\n`);
