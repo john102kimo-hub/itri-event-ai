@@ -101,7 +101,7 @@
     <div class="sub" id="sub"></div>
 
     <div class="kpis">
-      <div class="kpi main"><div class="n" id="k-people">0</div><div class="l">報名人數</div></div>
+      <div class="kpi main"><div class="n" id="k-people">0</div><div class="l">報名人次</div></div>
       <div class="kpi"><div class="n" id="k-outlets">0</div><div class="l" id="k-outlets-l">單位數</div></div>
       <div class="kpi"><div class="n" id="k-today">0</div><div class="l">今天新增</div></div>
       <div class="kpi"><div class="n" id="k-week">0</div><div class="l">近 7 天新增</div></div>
@@ -176,7 +176,7 @@ function render() {
   const pill = c.status === 'draft' ? '<span class="pill draft">草稿（測試中）</span>'
     : c.accepting ? '<span class="pill open">開放報名中</span>' : '<span class="pill closed">已截止</span>';
   $('sub').innerHTML = pill + [c.date_range, c.venue].filter(Boolean).map((x) => `<span>${esc(x)}</span>`).join('');
-  $('k-people').textContent = st.people; $('k-outlets').textContent = st.outlets;
+  $('k-people').textContent = st.visits; $('k-outlets').textContent = st.outlets;
   $('k-today').textContent = st.today; $('k-week').textContent = st.week;
   $('k-outlets-l').textContent = D.business ? '公司數' : '單位數';
   const reg = (D.links && D.links.register) || '';
@@ -223,7 +223,7 @@ function renderSessions() {
       <summary>
         <div class="t"><span class="code">${esc(s.code)}</span>${esc(s.title)}${flag}</div>
         <div class="m">${esc([s.time, s.room].filter(Boolean).join('　'))}</div>
-        <div class="cnt"><b>${s.count}</b><small>人${s.outlets ? `・${s.outlets} ${D.business ? '家' : '個單位'}` : ''}</small></div>
+        <div class="cnt"><b>${s.count}</b><small>人次${s.outlets ? `・${s.outlets} ${D.business ? '家' : '個單位'}` : ''}</small></div>
         <div class="track"><div class="fill" style="width:${Math.round(s.count / max * 100)}%"></div></div>
       </summary>
       ${who.length ? `<ul class="who">${who.map((p) => `<li><span>${esc(p.name)}</span><span class="o">${esc(p.outlet)}</span></li>`).join('')}</ul>` : '<div class="none">還沒有人報名這一場</div>'}
@@ -242,7 +242,7 @@ function renderPeople() {
   const q = $('q').value.trim().toLowerCase();
   const names = D.sessions.reduce((m, s) => (m[s.code] = s, m), {});
   const list = D.people.filter((p) => !q || `${p.name} ${p.outlet}`.toLowerCase().includes(q));
-  $('p-count').textContent = q ? `找到 ${list.length} 位（共 ${D.people.length} 位）` : `共 ${D.people.length} 位，最新報名的在上面`;
+  $('p-count').textContent = q ? `找到 ${list.length} 筆（共 ${D.people.length} 筆報名）` : `共 ${D.people.length} 筆報名，最新的在上面`;
   $('p-list').innerHTML = list.map((p) => `<div class="row">
       <div class="top"><span class="nm">${esc(p.name)}</span><span class="o">${esc(p.outlet)}</span></div>
       <div class="tags">${p.sessions.map((c) => `<span class="tag" title="${esc(names[c] ? names[c].title : '')}">${esc(c)}</span>`).join('')}</div>

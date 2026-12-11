@@ -131,14 +131,13 @@ R.resetRegistrationState(); A.resetAttendanceState();
 const draft = await aget({ action: 'reg_admin_roster_history' });
 check('　 草稿活動的報名不算', draft.body.people.every((p) => !p.events.length), JSON.stringify(draft.body.people[0]));
 
-// ═══ 二、機構資料搬到通則規範 ═════════════════════════════════════
-console.log('\n── 二、機構資料搬到媒體「通則規範」 ──');
-const idx = read('public/index.html');
-const viewRules = idx.slice(idx.indexOf('<div id="view-rules"'), idx.indexOf('<div id="view-contacts"'));
-const viewContacts = idx.slice(idx.indexOf('<div id="view-contacts"'), idx.indexOf('<!-- 新增/編輯活動 Modal'));
-check('★ 機構資料在通則規範那一塊，不在記者與邀訪', /id="org-kb-block"/.test(viewRules) && !/org-kb/.test(viewContacts));
-check('★ 放在 #rules-body 外面（那一塊每次重畫會清掉）', viewRules.indexOf('id="org-kb-block"') > viewRules.indexOf('id="rules-body"') && /id="rules-body" aria-live="polite"><\/div>/.test(viewRules));
-check('　 只在媒體通則規範顯示、那時才載入', /style\.display = name === 'rules-media' \? 'block' : 'none'/.test(idx) && /if \(name === 'rules-media'\) loadOrgKb\(\);/.test(idx));
+// ═══ 二、機構資料不在記者與邀訪（批次 234 起自己一頁）═══════════════════
+console.log('\n── 二、機構資料有自己的一頁 ──');
+const idx = read('public/index.html').replace(/\r\n/g, '\n');
+const viewOrg = idx.slice(idx.indexOf('<div id="view-org-kb"'), idx.indexOf('<div id="view-hybrid"'));
+const viewContacts = idx.slice(idx.indexOf('<div id="view-contacts"'));
+check('★ 機構資料在自己那一頁，不在記者與邀訪', /id="org-kb-block"/.test(viewOrg) && !/org-kb-block/.test(viewContacts));
+check('　 進那一頁才載入', /if \(name === 'org-kb'\) loadOrgKb\(\);/.test(idx));
 check('★ 記者與邀訪下面是記者名單（接出席紀錄）', /id="roster-block"/.test(viewContacts) && viewContacts.indexOf('roster-block') > viewContacts.indexOf('全站技術主題聯絡窗口') && /reg_admin_roster_history/.test(idx));
 check('　 記者名單點場次連到那一場的實際出席', /\/registrations#\/c\/\$\{encodeURIComponent\(e\.campaign_id\)\}\/att/.test(idx));
 check('　 記者名單一律跳脫（escHtml）', /escHtml\(p\.name\)/.test(idx) && /escHtml\(e\.title\)/.test(idx));

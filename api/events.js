@@ -18,6 +18,7 @@
 // GET  ?action=org_kb                             → 機構資料原文＋字數／過期條目統計（後台編輯用，批次 198）
 // POST {action:'org_kb_save',content}             → 整份覆蓋儲存（上限 6,000 字）
 // GET  ?action=answer_prefs                       → 同仁在 LINE 交代的回答偏好（只讀、只回生效中的語氣偏好，批次 223）
+// GET  ?action=hybrid_status                      → 地端模型有沒有設定＋資料分級表（唯讀，不含網址，批次 234）
 // GET  ?action=answer_rules                       → 可編輯的通則規範（共通／媒體／業務／廠商民眾，批次 229）
 // POST {action:'answer_rules_save',ta,content}    → 整份覆蓋某一個對象（上限 1,500 字）
 // ── 同仁專屬連結（批次 209，不需管理員密碼，改驗環境變數 STAFF_LINK_KEY；見 lib/staff-link.js）──
@@ -44,6 +45,7 @@ import { effectiveChips } from '../lib/default-chips.js';
 import { kbHasContent } from '../lib/kb-template.js';
 import { isBusinessEvent } from '../lib/audience.js';
 import { readEventRows, invalidateEventsTable, EVENTS_RANGE } from '../lib/events-table.js';
+import { hybridStatus } from '../lib/hybrid-status.js';
 import { requireAdmin, passwordFrom, codeMatches, authBlocked, authFailed, tooManyAttempts } from '../lib/auth.js';
 import { runAssistant } from '../lib/assistant.js';
 import { addMemory, forgetMemory } from '../lib/assistant-memory.js';
@@ -209,6 +211,12 @@ export default async function handler(req, res) {
     // 因為那支在分頁不存在時會順手建分頁；這裡分頁不在就當作還沒有人交代過。
     // 篩法跟 formatStyleRules() 一樣（生效中＋語氣），畫面上看到的就是每次模型呼叫實際收到的那幾條；
     // 等確認（pending）、已忘記（off）的不回。也不回「誰交代的」：那欄是 LINE 名稱，後台這頁用不到。
+    // 雲地混合狀態（批次 234）：管理員限定、唯讀。回應裡沒有任何環境變數的值，只有「有沒有設定」。
+    if (action === 'hybrid_status') {
+      if (!requireAdmin(req, res, password)) return;
+      return res.status(200).json(hybridStatus());
+    }
+
     // 可編輯的通則規範（批次 229）：管理員限定。分頁不在就回四份空的，不在讀的時候建分頁。
     if (action === 'answer_rules') {
       if (!requireAdmin(req, res, password)) return;

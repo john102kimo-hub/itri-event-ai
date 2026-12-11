@@ -153,7 +153,7 @@ console.log('\n── 四、人數口徑 ──');
   check('報名人數 3、單位數 2（經濟日報兩位算一個）', v.stats.people === 3 && v.stats.outlets === 2, JSON.stringify(v.stats));
   const by = Object.fromEntries(v.sessions.map((s) => [s.code, s.count]));
   check('各場次人數：A1=2、A2=1、B1=1', by.A1 === 2 && by.A2 === 1 && by.B1 === 1, JSON.stringify(by));
-  check('今天新增 3（假時鐘就是報名當天）', v.stats.today === 3 && v.stats.week === 3, JSON.stringify(v.stats));
+  check('今天新增 4 人次、3 位（批次 234 起顯示人次）', v.stats.today === 4 && v.stats.week === 4 && v.stats.people === 3, JSON.stringify(v.stats));
   const meal = v.options.find((o) => o.key === 'meal'), party = v.options.find((o) => o.key === 'party');
   check('選填項目加總：餐盒 2 人、同行人數 2；文字題不在清單', meal.total === 2 && party.total === 2 && !v.options.some((o) => o.key === 'topic'), JSON.stringify(v.options));
 

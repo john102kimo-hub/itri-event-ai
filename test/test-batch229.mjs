@@ -98,7 +98,7 @@ check('　 編輯區寫明「請求，不是保證」（CLAUDE.md 第 2 條）',
 check('　 條文一律 textContent（沒有 innerHTML）', !/\.innerHTML\s*=/.test(rv));
 check('　 廠商／一般民眾那份明講還沒接上問答管道', /目前米亞還沒有專門回答廠商／一般民眾的管道/.test(rv));
 check('　 通則頁不再整段列憲法條文，改指向「米亞通用憲法與法律」', !/適用的憲法條文/.test(rv) && /米亞通用憲法與法律/.test(rv));
-check('　 機構資料（工研院在哪、有幾個所）的入口', /去編輯機構資料/.test(rv) && idx.includes("orgHref: ta === 'media' ? '' : '#rules-media'") && /id="org-kb-block"/.test(idx.slice(idx.indexOf('<div id="view-rules"'), idx.indexOf('<div id="view-contacts"'))));
+check('　 機構資料（工研院在哪、有幾個所）的入口', /去編輯機構資料/.test(rv) && idx.includes("orgHref: '#org-kb'") && /id="org-kb-block"/.test(idx.slice(idx.indexOf('<div id="view-org-kb"'), idx.indexOf('<div id="view-hybrid"'))));
 check('★ 後台讀寫 answer_rules；/rules（不需密碼）不讀', /action=answer_rules'/.test(idx) && /action: 'answer_rules_save'/.test(idx) && !/answer_rules/.test(read('public/rules.html')));
 check('★ 底部按鈕改名「米亞通用憲法與法律」', (nav.match(/label: '米亞通用憲法與法律'/g) || []).length === 2 && !/label: 'AI 憲法'/.test(nav));
 check('★ 版本按鈕寫「更新日誌」，抽屜標題同名', /`Mia \$\{changelog\.latest\}・更新日誌`/.test(idx) && /<h2 id="ver-title">更新日誌<\/h2>/.test(idx) && !/更新內容/.test(idx));

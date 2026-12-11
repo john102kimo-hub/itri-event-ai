@@ -78,7 +78,7 @@ const idx = fs.readFileSync(path.join(ROOT, 'public/index.html'), 'utf8');
 const rv = fs.readFileSync(path.join(ROOT, 'public/rules-view.js'), 'utf8');
 const rules = fs.readFileSync(path.join(ROOT, 'public/rules.html'), 'utf8');
 check('★ 後台通則規範頁用管理員身分讀 answer_prefs（authedFetch），讀不到不擋整頁', /authedFetch\('\/api\/events\?action=answer_prefs'\)/.test(idx) && /\.catch\(\(\) => null\)/.test(idx));
-check('★ /rules（不需密碼）不讀回答偏好，那一節不畫', !/answer_prefs/.test(rules) && /if \(prefs === undefined\) return;/.test(rv));
+check('★ /rules（不需密碼）不讀回答偏好，那一節不畫', !/answer_prefs/.test(rules) && /if \(prefs !== undefined\) \{/.test(rv));
 const pub = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/constitution.json'), 'utf8'));
 check('★ 公開的 constitution.json 只有憲法、法規、法案（沒有回答偏好那一類的欄位），產生器也不讀 bot_memory', Object.keys(pub).sort().join() === 'acts,articles,note,regulations,source,ta_label' && !/bot_memory|bot-memory|answer_prefs/.test(fs.readFileSync(path.join(ROOT, 'tools/build-constitution.mjs'), 'utf8')), Object.keys(pub).join());
 check('★ 不需密碼的 /rules 整頁不打任何 API（只讀靜態檔）', !/\/api\//.test(rules + rv));
