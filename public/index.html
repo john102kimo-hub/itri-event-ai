@@ -1339,7 +1339,7 @@ function loadRulesView(name) {
   // 批次 229：可編輯的通則（共通＝憲法那頁；其餘＝各對象那頁）。讀不到就退回唯讀，不擋整頁。
   const rules = authedFetch('/api/events?action=answer_rules').then((r) => r.ok ? r.json() : null).catch(() => null);
   // 批次 234：建議稿（只放進畫面給管理員看，按「帶入編輯框」＋「儲存」才會生效）
-  const drafts = ta ? fetch('/answer-rules-draft.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null) : Promise.resolve(null);
+  const drafts = fetch('/answer-rules-draft.json', { cache: 'no-cache' }).then((r) => r.ok ? r.json() : null).catch(() => null);
   // 批次 235：機構資料在憲法頁編輯，各對象頁只顯示條數與日期。讀不到傳 null（不給編輯框，免得空框蓋掉整份）
   const orgKb = authedFetch('/api/events?action=org_kb').then((r) => r.ok ? r.json() : null).then((d) => (d && d.stats ? {
     content: d.content || '', stats: d.stats, limit: d.stats.limit,
@@ -1357,7 +1357,7 @@ function loadRulesView(name) {
     const edit = rr && rr.rules ? {
       text: rr.rules[key] || '', updated: (rr.updated || {})[key] || '', maxLen: rr.max_len || 1500,
       common: rr.rules.common || '', org,
-      draft: (ta && dr && dr.drafts && dr.drafts[ta]) || '',
+      draft: (dr && dr.drafts && dr.drafts[key]) || '',
       onSave: async (text) => {
         const res = await authedFetch('/api/events', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'answer_rules_save', ta: key, content: text }) });
         const d = await res.json().catch(() => ({}));

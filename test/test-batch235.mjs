@@ -106,6 +106,26 @@ console.log('\n── 一、憲法與法律頁 ──');
   check('★ 不用密碼的 /rules：沒有機構資料、沒有編輯框', !tags(pub, 'textarea').length && !heads(pub).some((x) => x.includes('機構資料')));
 }
 
+// ═══ 一之二、共通建議稿 ════════════════════════════════════════════════
+{
+  const draft = JSON.parse(read('public/answer-rules-draft.json')).drafts.common;
+  const el = new Node('div');
+  const rules = editWith({ draft });
+  win.MiaRules.renderConstitution(el, data, rules.edit, orgWith(CONTENT).org);
+  const box = find(el, (n) => n.id === 'rv-common')[0];
+  const details = tags(box, 'details')[0];
+  find(box, (n) => n.tag === 'button' && n.textContent === '帶入編輯框')[0].click();
+  await tick();
+  check('★ 共通通則有「帶入編輯框」：帶入的是共通建議稿', !!draft && tags(box, 'textarea')[0].value === draft.trim());
+  check('★ 帶入不會儲存、不連線', rules.saved.length === 0 && fetched.length === 0);
+  check('　 還沒套用時建議稿展開', 'open' in details.attrs);
+  const same = new Node('div');
+  win.MiaRules.renderConstitution(same, data, editWith({ draft, text: draft }).edit, null);
+  const d2 = tags(find(same, (n) => n.id === 'rv-common')[0], 'details')[0];
+  check('　 已經照著存檔的：標「目前套用中」並收合', d2.textContent.includes('目前套用中') && !('open' in d2.attrs));
+  check('★ 後台把共通建議稿帶給憲法頁', /draft: \(dr && dr\.drafts && dr\.drafts\[key\]\) \|\| ''/.test(read('public/index.html')));
+}
+
 // ═══ 二、各對象通則規範頁 ══════════════════════════════════════════════
 console.log('\n── 二、各對象通則規範 ──');
 const COMMON = '第一行共通\n第二行共通\n第三行共通\n第四行共通';

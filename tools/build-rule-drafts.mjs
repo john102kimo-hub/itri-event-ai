@@ -13,7 +13,7 @@ import { RULES_MAX_LEN } from '../lib/answer-rules.js';
 const ROOT = path.join(import.meta.dirname, '..');
 const SRC = 'docs/answer-rules-draft.md';
 const OUT = 'public/answer-rules-draft.json';
-const TAS = ['media', 'business', 'public'];
+const TAS = ['common', 'media', 'business', 'public'];
 
 export function build(md) {
   const text = md.replace(/\r\n/g, '\n');

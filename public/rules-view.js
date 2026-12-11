@@ -100,7 +100,8 @@
     // 還沒接上管道的對象，存了也沒有套用
     const applied = !edit.notWired && (edit.text || '').trim() === draft;
     const box = h('details', 'rv-draft');
-    box.setAttribute('open', '');
+    // 已經照著存檔的就收起來：不然同一段文字上下出現兩次
+    if (!applied) box.setAttribute('open', '');
     const fill = h('button', 'rv-fill', '帶入編輯框');
     fill.type = 'button';
     fill.addEventListener('click', () => {

@@ -153,7 +153,7 @@ console.log('\n── 三、通則規範 ──');
 const { build } = await import('../tools/build-rule-drafts.mjs');
 const { RULES_MAX_LEN } = await import('../lib/answer-rules.js');
 const drafts = JSON.parse(read('public/answer-rules-draft.json'));
-check('★ 三份建議稿都有、都在字數上限內', ['media', 'business', 'public'].every((t) => drafts.drafts[t].length > 50 && drafts.drafts[t].length <= RULES_MAX_LEN), JSON.stringify(Object.keys(drafts.drafts || {})));
+check('★ 四份建議稿（含共通）都有、都在字數上限內', ['common', 'media', 'business', 'public'].every((t) => drafts.drafts[t].length > 50 && drafts.drafts[t].length <= RULES_MAX_LEN), JSON.stringify(Object.keys(drafts.drafts || {})));
 check('　 JSON 跟 docs/answer-rules-draft.md 一致', JSON.stringify(build(read('docs/answer-rules-draft.md'))) === JSON.stringify(drafts));
 check('　 伺服器端沒有任何程式讀建議稿（不會自己進 prompt）', ['api', 'lib'].every((d) => fs.readdirSync(path.join(ROOT, d)).every((f) => !/answer-rules-draft/.test(read(`${d}/${f}`)))));
 
